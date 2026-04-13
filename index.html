@@ -1,0 +1,3046 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PostIt - Ferramenta de Anotações</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        claude: {
+                            dark: '#0f0f11',
+                            card: '#1a1a1e',
+                            border: '#2d2d31',
+                            accent: '#d4a574',
+                            accentHover: '#e5b885',
+                            text: '#e8e8e8',
+                            textMuted: '#8b8b8d',
+                            success: '#4ade80',
+                            warning: '#fbbf24',
+                            danger: '#f87171',
+                            online: '#22c55e',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+        
+        * {
+            font-family: 'Inter', sans-serif;
+        }
+        
+        body {
+            background-color: #0f0f11;
+            color: #e8e8e8;
+        }
+        
+        .scrollbar-custom::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        
+        .scrollbar-custom::-webkit-scrollbar-track {
+            background: #1a1a1e;
+        }
+        
+        .scrollbar-custom::-webkit-scrollbar-thumb {
+            background: #3d3d41;
+            border-radius: 3px;
+        }
+        
+        .scrollbar-custom::-webkit-scrollbar-thumb:hover {
+            background: #4d4d51;
+        }
+        
+        .postit-card {
+            background: linear-gradient(145deg, #1a1a1e 0%, #151518 100%);
+            border: 1px solid #2d2d31;
+            transition: all 0.2s ease;
+        }
+        
+        .postit-card:hover {
+            border-color: #d4a574;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 20px rgba(212, 165, 116, 0.1);
+        }
+        
+        .tab-active {
+            border-bottom: 2px solid #d4a574;
+            color: #d4a574;
+        }
+        
+        .tab-inactive {
+            color: #8b8b8d;
+        }
+        
+        .tab-inactive:hover {
+            color: #e8e8e8;
+        }
+        
+        .btn-primary {
+            background-color: #d4a574;
+            color: #0f0f11;
+        }
+        
+        .btn-primary:hover {
+            background-color: #e5b885;
+        }
+        
+        .input-dark {
+            background-color: #1a1a1e;
+            border: 1px solid #2d2d31;
+            color: #e8e8e8;
+        }
+        
+        .input-dark:focus {
+            border-color: #d4a574;
+            outline: none;
+        }
+        
+        .input-dark::placeholder {
+            color: #5d5d61;
+        }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(-10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        
+        @keyframes slideIn {
+            from { opacity: 0; transform: translateX(-20px); }
+            to { opacity: 1; transform: translateX(0); }
+        }
+        
+        @keyframes slideUp {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+        
+        .animate-fadeIn {
+            animation: fadeIn 0.2s ease-out;
+        }
+        
+        .animate-slideIn {
+            animation: slideIn 0.3s ease-out;
+        }
+        
+        .animate-slideUp {
+            animation: slideUp 0.3s ease-out;
+        }
+        
+        .animate-pulse {
+            animation: pulse 2s infinite;
+        }
+        
+        .chat-panel {
+            width: 384px; /* w-96 */
+            height: 500px;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        
+        .chat-bubble {
+            max-width: 85%;
+        }
+        
+        .chat-bubble-sent {
+            background-color: #d4a574;
+            color: #0f0f11;
+            border-radius: 12px 12px 2px 12px;
+            font-size: 13px;
+            padding: 6px 10px;
+        }
+        
+        .chat-bubble-received {
+            background-color: #2d2d31;
+            color: #e8e8e8;
+            border-radius: 12px 12px 12px 2px;
+            font-size: 13px;
+            padding: 6px 10px;
+        }
+        
+        .online-indicator {
+            width: 10px;
+            height: 10px;
+            background-color: #22c55e;
+            border-radius: 50%;
+            border: 2px solid #1a1a1e;
+            position: absolute;
+            bottom: 0;
+            right: 0;
+        }
+
+        @keyframes pulse-accent {
+            0% { box-shadow: 0 0 0 0 rgba(212, 165, 116, 0.4); }
+            70% { box-shadow: 0 0 0 10px rgba(212, 165, 116, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(212, 165, 116, 0); }
+        }
+
+        .pulse-accent {
+            animation: pulse-accent 2s infinite;
+        }
+
+        
+        .markdown-preview h1 { font-size: 1.5rem; font-weight: 700; margin: 1rem 0 0.5rem; color: #d4a574; }
+        .markdown-preview h2 { font-size: 1.25rem; font-weight: 600; margin: 0.75rem 0 0.5rem; }
+        .markdown-preview h3 { font-size: 1.1rem; font-weight: 600; margin: 0.5rem 0 0.25rem; }
+        .markdown-preview p { margin: 0.5rem 0; }
+        .markdown-preview ul, .markdown-preview ol { margin: 0.5rem 0; padding-left: 1.5rem; }
+        .markdown-preview li { margin: 0.25rem 0; }
+        .markdown-preview code { background: #2d2d31; padding: 0.125rem 0.375rem; border-radius: 0.25rem; font-size: 0.875rem; }
+        .markdown-preview pre { background: #2d2d31; padding: 1rem; border-radius: 0.5rem; overflow-x: auto; margin: 0.5rem 0; }
+        .markdown-preview pre code { background: none; padding: 0; }
+        .markdown-preview blockquote { border-left: 3px solid #d4a574; padding-left: 1rem; color: #8b8b8d; margin: 0.5rem 0; }
+        .markdown-preview a { color: #d4a574; text-decoration: underline; }
+        .markdown-preview strong { font-weight: 600; }
+        .markdown-preview em { font-style: italic; }
+        .markdown-preview hr { border-color: #2d2d31; margin: 1rem 0; }
+        
+        .notification-badge {
+            position: absolute;
+            top: -5px;
+            right: -5px;
+            background-color: #f87171;
+            color: white;
+            font-size: 10px;
+            font-weight: bold;
+            min-width: 18px;
+            height: 18px;
+            border-radius: 9px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+    </style>
+</head>
+<body class="min-h-screen">
+    <!-- Login Screen -->
+    <div id="loginScreen" class="min-h-screen flex items-center justify-center p-4">
+        <div class="w-full max-w-md">
+            <div class="text-center mb-8">
+                <div class="inline-flex items-center justify-center w-16 h-16 rounded-full bg-claude-accent/20 mb-4">
+                    <i class="fas fa-sticky-note text-claude-accent text-2xl"></i>
+                </div>
+                <h1 class="text-3xl font-bold text-claude-text">PostIt</h1>
+                <p class="text-claude-textMuted mt-2">Faça login para continuar</p>
+            </div>
+            <form id="loginForm" class="space-y-4">
+                <div>
+                    <label class="block text-sm font-medium text-claude-textMuted mb-1">Usuário</label>
+                    <input type="text" id="username" class="input-dark w-full px-4 py-3 rounded-lg" placeholder="Digite seu usuário" required>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-claude-textMuted mb-1">Senha</label>
+                    <input type="password" id="password" class="input-dark w-full px-4 py-3 rounded-lg" placeholder="Digite sua senha" required>
+                </div>
+                <div id="loginError" class="text-claude-danger text-sm hidden">Usuário ou senha incorretos</div>
+                <button type="submit" class="btn-primary w-full py-3 rounded-lg font-semibold transition-colors">
+                    Entrar
+                </button>
+            </form>
+
+        </div>
+    </div>
+
+    <!-- Main App -->
+    <div id="mainApp" class="hidden min-h-screen flex flex-col">
+        <!-- Header -->
+        <header class="bg-claude-card border-b border-claude-border px-6 py-4">
+            <div class="flex items-center justify-between">
+                <div class="flex items-center gap-4">
+                    <div class="flex items-center gap-2">
+                        <i class="fas fa-sticky-note text-claude-accent"></i>
+                        <span class="font-bold text-lg">PostIt</span>
+                    </div>
+                    <div class="h-6 w-px bg-claude-border"></div>
+                    <span id="userDisplay" class="text-claude-textMuted text-sm"></span>
+                    <span id="adminBadge" class="hidden text-xs bg-claude-accent/20 text-claude-accent px-2 py-0.5 rounded">
+                        <i class="fas fa-crown mr-1"></i>Admin
+                    </span>
+                </div>
+                <div class="flex items-center gap-3">
+                    <button id="notificationsBtn" class="text-claude-textMuted hover:text-claude-accent transition-colors relative">
+                        <i class="fas fa-bell"></i>
+                        <span id="notificationBadge" class="notification-badge hidden">0</span>
+                    </button>
+                    <button id="chatToggleBtn" class="text-claude-textMuted hover:text-claude-accent transition-colors relative">
+                        <i class="fas fa-comments"></i>
+                        <span id="chatBadge" class="notification-badge hidden">0</span>
+                        <span id="newMessageIndicator" class="absolute -top-1 -right-1 w-3 h-3 bg-claude-accent rounded-full animate-pulse hidden"></span>
+                    </button>
+
+                    <button id="adminBtn" class="hidden text-claude-textMuted hover:text-claude-accent transition-colors">
+                        <i class="fas fa-users-cog"></i>
+                    </button>
+                    <button id="logoutBtn" class="text-claude-textMuted hover:text-claude-danger transition-colors text-sm">
+                        <i class="fas fa-sign-out-alt mr-1"></i> Sair
+                    </button>
+                </div>
+            </div>
+            <!-- Search Bar -->
+            <div class="mt-4">
+                <div class="relative">
+                    <i class="fas fa-search absolute left-3 top-1/2 -translate-y-1/2 text-claude-textMuted"></i>
+                    <input type="text" id="searchBar" class="input-dark w-full pl-10 pr-4 py-2 rounded-lg" placeholder="Buscar notas, projetos, comandos...">
+                </div>
+            </div>
+        </header>
+
+        <!-- Tabs -->
+        <nav class="bg-claude-card border-b border-claude-border px-6">
+            <div class="flex gap-8">
+                <button class="tab-btn tab-active py-3 font-medium transition-colors" data-tab="postit">
+                    <i class="fas fa-copy mr-2"></i>Post-it
+                </button>
+                <button class="tab-btn tab-inactive py-3 font-medium transition-colors" data-tab="notes">
+                    <i class="fas fa-align-left mr-2"></i>Notes
+                </button>
+                <button class="tab-btn tab-inactive py-3 font-medium transition-colors" data-tab="tasks">
+                    <i class="fas fa-tasks mr-2"></i>Tarefas
+                </button>
+            </div>
+        </nav>
+
+        <!-- Content -->
+        <main class="flex-1 p-6 overflow-auto scrollbar-custom">
+            <!-- Post-it Tab -->
+            <div id="postitTab" class="tab-content">
+                <div class="flex items-center justify-between mb-6">
+                    <h2 class="text-xl font-semibold">Meus Post-its</h2>
+                    <button id="newProjectBtn" class="btn-primary px-4 py-2 rounded-lg font-medium transition-colors">
+                        <i class="fas fa-plus mr-2"></i>Novo Projeto
+                    </button>
+                </div>
+                
+                <!-- Projects Grid -->
+                <div id="projectsGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                    <!-- Projects will be rendered here -->
+                </div>
+            </div>
+
+            <!-- Notes Tab -->
+            <div id="notesTab" class="tab-content hidden">
+                <div class="flex items-center justify-between mb-6">
+                    <h2 class="text-xl font-semibold">Minhas Notas</h2>
+                    <div class="flex gap-2">
+                        <button id="sharedNotesBtn" class="bg-claude-border text-claude-text px-4 py-2 rounded-lg font-medium transition-colors hover:bg-claude-border/80">
+                            <i class="fas fa-share-alt mr-2"></i>Compartilhadas Comigo
+                        </button>
+                        <button id="newNoteBtn" class="btn-primary px-4 py-2 rounded-lg font-medium transition-colors">
+                            <i class="fas fa-plus mr-2"></i>Nova Nota
+                        </button>
+                    </div>
+                </div>
+                
+                <!-- Notes List -->
+                <div id="notesList" class="space-y-4">
+                    <!-- Notes will be rendered here -->
+                </div>
+            </div>
+
+            <!-- Tasks Tab -->
+            <div id="tasksTab" class="tab-content hidden">
+                <div class="flex items-center justify-between mb-6">
+                    <div class="flex items-center gap-4">
+                        <h2 class="text-xl font-semibold">Tarefas</h2>
+                        <select id="taskFilter" class="input-dark px-3 py-2 rounded-lg text-sm">
+                            <option value="all">Todas</option>
+                            <option value="assigned">Minhas Tarefas</option>
+                            <option value="created">Criadas por Mim</option>
+                            <option value="open">Abertas</option>
+                            <option value="closed">Fechadas</option>
+                        </select>
+                    </div>
+                    <button id="newTaskBtn" class="btn-primary px-4 py-2 rounded-lg font-medium transition-colors">
+                        <i class="fas fa-plus mr-2"></i>Nova Tarefa
+                    </button>
+                </div>
+                <div id="tasksList" class="space-y-4">
+                    <!-- Tasks will be rendered here -->
+                </div>
+            </div>
+        </main>
+    </div>
+
+      <!-- Floating Chat Panel -->
+    <div id="chatPanel" class="fixed bottom-4 right-4 bg-claude-card border border-claude-border rounded-xl shadow-2xl z-50 overflow-hidden hidden flex flex-col chat-panel" data-minimized="false">
+        <!-- Chat Header -->
+        <div id="chatHeader" class="bg-claude-dark p-3 border-b border-claude-border flex items-center justify-between cursor-pointer">
+            <div class="flex items-center gap-2">
+                <i class="fas fa-comments text-claude-accent"></i>
+                <span class="font-bold text-sm">Mensagens</span>
+            </div>
+            <div class="flex items-center gap-3">
+                <button id="minimizeChatBtn" class="text-claude-textMuted hover:text-claude-text">
+                    <i class="fas fa-minus"></i>
+                </button>
+            </div>
+        </div>
+        
+        <!-- Chat List -->
+        <div id="chatListView" class="flex-1 flex flex-col" style="min-height: 0;">
+            <div class="p-2 border-b border-claude-border">
+                <input type="text" id="chatSearchInput" class="input-dark w-full px-3 py-1.5 rounded-lg text-sm" placeholder="Buscar...">
+            </div>
+            <div id="chatListContent" class="flex-1 overflow-auto"></div>
+        </div>
+        
+        <!-- Chat Messages -->
+        <div id="chatMessagesView" class="hidden flex-1 flex flex-col min-h-0">
+
+
+            <div class="flex items-center p-2 border-b border-claude-border bg-claude-dark">
+                <button id="backToChatList" class="text-claude-textMuted hover:text-claude-text mr-2">
+                    <i class="fas fa-arrow-left"></i>
+                </button>
+                <div id="chatUserInfo" class="flex items-center gap-2 flex-1"></div>
+            </div>
+            <div id="messagesContainer" class="flex-1 overflow-auto p-3 space-y-2"></div>
+            <div id="chatInputArea" class="p-2 border-t border-claude-border">
+                <div id="createTaskFromChatBtn" class="hidden mb-2">
+                    <button onclick="openNewTaskFromChat()" class="text-xs text-claude-accent hover:text-claude-accentHover">
+                        <i class="fas fa-plus-circle mr-1"></i>Criar tarefa para este usuário
+                    </button>
+                </div>
+                <div id="chatPastePreview" class="hidden mb-2 p-2 bg-claude-dark rounded-lg relative">
+                    <img id="chatPastedImage" src="" class="max-h-20 rounded-lg border border-claude-border">
+                    <button onclick="clearChatPaste()" class="absolute -top-1 -right-1 bg-claude-danger text-white rounded-full w-5 h-5 flex items-center justify-center text-xs">
+                        <i class="fas fa-times"></i>
+                    </button>
+                </div>
+                <div class="flex gap-2">
+                    <input type="text" id="messageInput" class="input-dark flex-1 px-3 py-2 rounded-lg text-sm" placeholder="Digite uma mensagem ou cole uma imagem..." autocomplete="off">
+                    <button id="sendMessageBtn" class="btn-primary px-3 rounded-lg">
+                        <i class="fas fa-paper-plane"></i>
+                    </button>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- Admin Panel Modal -->
+    <div id="adminModal" class="fixed inset-0 bg-black/70 flex items-center justify-center p-4 hidden z-50">
+        <div class="bg-claude-card border border-claude-border rounded-xl w-full max-w-2xl animate-fadeIn flex flex-col" style="max-height: 80vh;">
+            <div class="flex items-center justify-between p-4 border-b border-claude-border">
+                <h3 class="font-semibold text-lg">
+                    <i class="fas fa-users-cog text-claude-accent mr-2"></i>Gerenciamento de Usuários
+                </h3>
+                <button class="close-modal text-claude-textMuted hover:text-claude-text">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+            <div class="p-4 border-b border-claude-border">
+                <button id="newUserBtn" class="btn-primary px-4 py-2 rounded-lg font-medium transition-colors">
+                    <i class="fas fa-user-plus mr-2"></i>Novo Usuário
+                </button>
+            </div>
+            <div class="flex-1 overflow-auto scrollbar-custom p-4">
+                <table class="w-full">
+                    <thead>
+                        <tr class="text-left text-claude-textMuted text-sm border-b border-claude-border">
+                            <th class="pb-2">Usuário</th>
+                            <th class="pb-2">Tipo</th>
+                            <th class="pb-2">Criado em</th>
+                            <th class="pb-2">Ações</th>
+                        </tr>
+                    </thead>
+                    <tbody id="usersTableBody">
+                        <!-- Users will be rendered here -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- New User Modal -->
+    <div id="newUserModal" class="fixed inset-0 bg-black/70 flex items-center justify-center p-4 hidden z-50">
+        <div class="bg-claude-card border border-claude-border rounded-xl w-full max-w-md animate-fadeIn">
+            <div class="flex items-center justify-between p-4 border-b border-claude-border">
+                <h3 class="font-semibold">Novo Usuário</h3>
+                <button class="close-modal text-claude-textMuted hover:text-claude-text">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+            <form id="newUserForm" class="p-4 space-y-4">
+                <div>
+                    <label class="block text-sm font-medium text-claude-textMuted mb-1">Usuário</label>
+                    <input type="text" id="newUsername" class="input-dark w-full px-4 py-2 rounded-lg" required>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-claude-textMuted mb-1">Senha</label>
+                    <input type="password" id="newPassword" class="input-dark w-full px-4 py-2 rounded-lg" required>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-claude-textMuted mb-1">Tipo</label>
+                    <select id="newUserRole" class="input-dark w-full px-4 py-2 rounded-lg">
+                        <option value="user">Usuário</option>
+                        <option value="admin">Admin</option>
+                    </select>
+                </div>
+                <div class="flex gap-3">
+                    <button type="button" class="close-modal flex-1 bg-claude-border text-claude-text py-2 rounded-lg hover:bg-claude-border/80 transition-colors">
+                        Cancelar
+                    </button>
+                    <button type="submit" class="btn-primary flex-1 py-2 rounded-lg font-medium transition-colors">
+                        Criar
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Edit User Modal -->
+    <div id="editUserModal" class="fixed inset-0 bg-black/70 flex items-center justify-center p-4 hidden z-50">
+        <div class="bg-claude-card border border-claude-border rounded-xl w-full max-w-md animate-fadeIn">
+            <div class="flex items-center justify-between p-4 border-b border-claude-border">
+                <h3 class="font-semibold">Editar Usuário</h3>
+                <button class="close-modal text-claude-textMuted hover:text-claude-text">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+            <form id="editUserForm" class="p-4 space-y-4">
+                <div>
+                    <label class="block text-sm font-medium text-claude-textMuted mb-1">Usuário</label>
+                    <input type="text" id="editUsername" class="input-dark w-full px-4 py-2 rounded-lg" required>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-claude-textMuted mb-1">Nova Senha (deixe vazio para manter)</label>
+                    <input type="password" id="editPassword" class="input-dark w-full px-4 py-2 rounded-lg">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-claude-textMuted mb-1">Tipo</label>
+                    <select id="editUserRole" class="input-dark w-full px-4 py-2 rounded-lg">
+                        <option value="user">Usuário</option>
+                        <option value="admin">Admin</option>
+                    </select>
+                </div>
+                <input type="hidden" id="editUserId">
+                <div class="flex gap-3">
+                    <button type="button" class="close-modal flex-1 bg-claude-border text-claude-text py-2 rounded-lg hover:bg-claude-border/80 transition-colors">
+                        Cancelar
+                    </button>
+                    <button type="submit" class="btn-primary flex-1 py-2 rounded-lg font-medium transition-colors">
+                        Salvar
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- New Chat Modal -->
+    <div id="newChatModal" class="fixed inset-0 bg-black/70 flex items-center justify-center p-4 hidden z-50">
+        <div class="bg-claude-card border border-claude-border rounded-xl w-full max-w-md animate-fadeIn">
+            <div class="flex items-center justify-between p-4 border-b border-claude-border">
+                <h3 class="font-semibold">Nova Conversa</h3>
+                <button class="close-modal text-claude-textMuted hover:text-claude-text">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+            <div class="p-4 max-h-64 overflow-auto scrollbar-custom">
+                <div id="usersChatList" class="space-y-2">
+                    <!-- Users list will be rendered here -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Notifications Dropdown -->
+    <div id="notificationsDropdown" class="fixed top-20 right-6 w-80 bg-claude-card border border-claude-border rounded-xl shadow-2xl hidden z-50 animate-fadeIn">
+        <div class="flex items-center justify-between p-3 border-b border-claude-border">
+            <span class="font-semibold">Notificações</span>
+            <button id="clearNotificationsBtn" class="text-xs text-claude-textMuted hover:text-claude-accent">Limpar tudo</button>
+        </div>
+        <div id="notificationsList" class="max-h-80 overflow-auto scrollbar-custom">
+            <!-- Notifications will be rendered here -->
+        </div>
+    </div>
+
+    <!-- Modal for New Project -->
+    <div id="projectModal" class="fixed inset-0 bg-black/70 flex items-center justify-center p-4 hidden z-50">
+        <div class="bg-claude-card border border-claude-border rounded-xl w-full max-w-md animate-fadeIn">
+            <div class="flex items-center justify-between p-4 border-b border-claude-border">
+                <h3 class="font-semibold">Novo Projeto</h3>
+                <button class="close-modal text-claude-textMuted hover:text-claude-text">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+            <form id="projectForm" class="p-4 space-y-4">
+                <div>
+                    <label class="block text-sm font-medium text-claude-textMuted mb-1">Nome do Projeto</label>
+                    <input type="text" id="projectName" class="input-dark w-full px-4 py-2 rounded-lg" placeholder="ex: Projeto Backend" required>
+                </div>
+                <div class="flex gap-3">
+                    <button type="button" class="close-modal flex-1 bg-claude-border text-claude-text py-2 rounded-lg hover:bg-claude-border/80 transition-colors">
+                        Cancelar
+                    </button>
+                    <button type="submit" class="btn-primary flex-1 py-2 rounded-lg font-medium transition-colors">
+                        Criar
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal for New Post-it Item -->
+    <div id="postitItemModal" class="fixed inset-0 bg-black/70 flex items-center justify-center p-4 hidden z-50">
+        <div class="bg-claude-card border border-claude-border rounded-xl w-full max-w-lg animate-fadeIn">
+            <div class="flex items-center justify-between p-4 border-b border-claude-border">
+                <h3 class="font-semibold">Novo Item</h3>
+                <button class="close-modal text-claude-textMuted hover:text-claude-text">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+            <form id="postitItemForm" class="p-4 space-y-4">
+                <div>
+                    <label class="block text-sm font-medium text-claude-textMuted mb-1">Título</label>
+                    <input type="text" id="itemTitle" class="input-dark w-full px-4 py-2 rounded-lg" placeholder="ex: Comando Docker" required>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-claude-textMuted mb-1">Tipo de Código</label>
+                    <select id="itemCodeType" class="input-dark w-full px-4 py-2 rounded-lg">
+                        <option value="">Sem formatação</option>
+                        <option value="javascript">JavaScript</option>
+                        <option value="python">Python</option>
+                        <option value="sql">SQL</option>
+                        <option value="bash">Bash/Shell</option>
+                        <option value="html">HTML</option>
+                        <option value="css">CSS</option>
+                        <option value="json">JSON</option>
+                        <option value="typescript">TypeScript</option>
+                        <option value="java">Java</option>
+                        <option value="csharp">C#</option>
+                        <option value="go">Go</option>
+                        <option value="rust">Rust</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-claude-textMuted mb-1">Conteúdo</label>
+                    <textarea id="itemContent" rows="5" class="input-dark w-full px-4 py-2 rounded-lg resize-none font-mono text-sm" placeholder="Cole o comando aqui..." required></textarea>
+                </div>
+                <input type="hidden" id="currentProjectId">
+                <div class="flex gap-3">
+                    <button type="button" class="close-modal flex-1 bg-claude-border text-claude-text py-2 rounded-lg hover:bg-claude-border/80 transition-colors">
+                        Cancelar
+                    </button>
+                    <button type="submit" class="btn-primary flex-1 py-2 rounded-lg font-medium transition-colors">
+                        Adicionar
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal for New Note -->
+    <div id="noteModal" class="fixed inset-0 bg-black/70 flex items-center justify-center p-4 hidden z-50">
+        <div class="bg-claude-card border border-claude-border rounded-xl w-full max-w-2xl animate-fadeIn">
+            <div class="flex items-center justify-between p-4 border-b border-claude-border">
+                <h3 class="font-semibold">Nova Nota</h3>
+                <button class="close-modal text-claude-textMuted hover:text-claude-text">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+            <form id="noteForm" class="p-4 space-y-4">
+                <div>
+                    <label class="block text-sm font-medium text-claude-textMuted mb-1">Título</label>
+                    <input type="text" id="noteTitle" class="input-dark w-full px-4 py-2 rounded-lg" placeholder="Título da nota" required>
+                </div>
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-sm font-medium text-claude-textMuted mb-1">Cor de Fundo</label>
+                        <input type="color" id="noteBgColor" class="input-dark w-full h-10 rounded-lg cursor-pointer" value="#1a1a1e">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-claude-textMuted mb-1">Cor do Texto</label>
+                        <input type="color" id="noteTextColor" class="input-dark w-full h-10 rounded-lg cursor-pointer" value="#e8e8e8">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-claude-textMuted mb-1">Conteúdo (Markdown)</label>
+                    <div class="flex gap-2 mb-2">
+                        <button type="button" class="format-btn text-xs bg-claude-border px-2 py-1 rounded" data-format="bold"><i class="fas fa-bold"></i></button>
+                        <button type="button" class="format-btn text-xs bg-claude-border px-2 py-1 rounded" data-format="italic"><i class="fas fa-italic"></i></button>
+                        <button type="button" class="format-btn text-xs bg-claude-border px-2 py-1 rounded" data-format="heading"><i class="fas fa-heading"></i></button>
+                        <button type="button" class="format-btn text-xs bg-claude-border px-2 py-1 rounded" data-format="code"><i class="fas fa-code"></i></button>
+                        <button type="button" class="format-btn text-xs bg-claude-border px-2 py-1 rounded" data-format="list"><i class="fas fa-list"></i></button>
+                        <button type="button" class="format-btn text-xs bg-claude-border px-2 py-1 rounded" data-format="link"><i class="fas fa-link"></i></button>
+                        <button type="button" class="format-btn text-xs bg-claude-border px-2 py-1 rounded" data-format="quote"><i class="fas fa-quote"></i></button>
+                    </div>
+                    <textarea id="noteContent" rows="10" class="input-dark w-full px-4 py-2 rounded-lg resize-none font-mono text-sm" placeholder="Escreva sua nota em Markdown..."></textarea>
+                </div>
+                <div class="flex gap-3">
+                    <button type="button" class="close-modal flex-1 bg-claude-border text-claude-text py-2 rounded-lg hover:bg-claude-border/80 transition-colors">
+                        Cancelar
+                    </button>
+                    <button type="submit" class="btn-primary flex-1 py-2 rounded-lg font-medium transition-colors">
+                        Salvar
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- View Note Modal -->
+    <div id="viewNoteModal" class="fixed inset-0 bg-black/70 flex items-center justify-center p-4 hidden z-50">
+        <div class="bg-claude-card border border-claude-border rounded-xl w-full max-w-3xl max-h-[80vh] flex flex-col animate-fadeIn">
+            <div class="flex items-center justify-between p-4 border-b border-claude-border">
+                <h3 id="viewNoteTitle" class="font-semibold text-lg"></h3>
+                <div class="flex items-center gap-2">
+                    <button id="shareNoteBtn" class="text-claude-textMuted hover:text-claude-accent transition-colors" title="Compartilhar">
+                        <i class="fas fa-share-alt"></i>
+                    </button>
+                    <button id="editNoteBtn" class="text-claude-textMuted hover:text-claude-accent transition-colors">
+                        <i class="fas fa-edit"></i>
+                    </button>
+                    <button id="deleteNoteBtn" class="text-claude-textMuted hover:text-claude-danger transition-colors">
+                        <i class="fas fa-trash"></i>
+                    </button>
+                    <button class="close-modal text-claude-textMuted hover:text-claude-text ml-2">
+                        <i class="fas fa-times"></i>
+                    </button>
+                </div>
+            </div>
+            <div id="viewNoteContent" class="p-6 overflow-auto flex-1 markdown-preview">
+            </div>
+        </div>
+    </div>
+
+    <!-- New Task Modal -->
+    <div id="taskModal" class="fixed inset-0 bg-black/70 flex items-center justify-center p-4 hidden z-50">
+        <div class="bg-claude-card border border-claude-border rounded-xl w-full max-w-lg animate-fadeIn">
+            <div class="flex items-center justify-between p-4 border-b border-claude-border">
+                <h3 class="font-semibold">Nova Tarefa</h3>
+                <button class="close-modal text-claude-textMuted hover:text-claude-text">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+            <form id="taskForm" class="p-4 space-y-4">
+                <div>
+                    <label class="block text-sm font-medium text-claude-textMuted mb-1">Título</label>
+                    <input type="text" id="taskTitle" class="input-dark w-full px-4 py-2 rounded-lg" placeholder="Título da tarefa" required>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-claude-textMuted mb-1">Descrição</label>
+                    <textarea id="taskDescription" rows="4" class="input-dark w-full px-4 py-2 rounded-lg resize-none" placeholder="Descreva a tarefa..."></textarea>
+                </div>
+                <div id="adminAssignSection" class="hidden">
+                    <label class="block text-sm font-medium text-claude-textMuted mb-1">Atribuir a</label>
+                    <select id="taskAssignedTo" class="input-dark w-full px-4 py-2 rounded-lg">
+                        <!-- Options populated by JS -->
+                    </select>
+                </div>
+                <input type="hidden" id="taskId">
+                <input type="hidden" id="taskFromChat" value="false">
+                <div class="flex gap-3">
+                    <button type="button" class="close-modal flex-1 bg-claude-border text-claude-text py-2 rounded-lg hover:bg-claude-border/80 transition-colors">
+                        Cancelar
+                    </button>
+                    <button type="submit" class="btn-primary flex-1 py-2 rounded-lg font-medium transition-colors">
+                        Criar
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- View Task Modal -->
+    <div id="viewTaskModal" class="fixed inset-0 bg-black/70 flex items-center justify-center p-4 hidden z-50">
+        <div class="bg-claude-card border border-claude-border rounded-xl w-full max-w-4xl h-[85vh] flex flex-col animate-fadeIn overflow-hidden">
+            <!-- Modal Header -->
+            <div class="flex items-center justify-between p-4 border-b border-claude-border bg-claude-dark/50">
+                <div class="flex items-center gap-3">
+                    <span id="viewTaskStatus" class="text-xs px-2 py-1 rounded font-medium"></span>
+                    <h3 id="viewTaskTitle" class="font-bold text-xl text-claude-accent"></h3>
+                </div>
+                <div class="flex items-center gap-4">
+                    <button id="closeTaskBtn" class="bg-claude-success/10 text-claude-success hover:bg-claude-success/20 px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-2 border border-claude-success/20" title="Fechar tarefa">
+                        <i class="fas fa-check-circle"></i> Concluir Tarefa
+                    </button>
+                    <button class="close-modal text-claude-textMuted hover:text-claude-text transition-colors">
+                        <i class="fas fa-times text-xl"></i>
+                    </button>
+                </div>
+            </div>
+
+            <div class="flex flex-1 overflow-hidden">
+                <!-- Left Sidebar: Info & Subtasks -->
+                <div class="w-1/3 border-r border-claude-border flex flex-col bg-claude-dark/20 overflow-auto scrollbar-custom">
+                    <div class="p-5 space-y-6">
+                        <!-- Info -->
+                        <div>
+                            <h4 class="text-[10px] font-bold text-claude-textMuted uppercase tracking-widest mb-3">Informações</h4>
+                            <div class="space-y-3">
+                                <div class="flex items-center gap-3 text-sm">
+                                    <i class="fas fa-user text-claude-accent w-4 text-center"></i>
+                                    <span class="text-claude-textMuted">Atribuída a:</span>
+                                    <span id="viewTaskAssigned" class="font-medium"></span>
+                                </div>
+                                <div class="flex items-center gap-3 text-sm">
+                                    <i class="fas fa-calendar-alt text-claude-accent w-4 text-center"></i>
+                                    <span class="text-claude-textMuted">Criada em:</span>
+                                    <span id="viewTaskCreated" class="font-medium"></span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Description -->
+                        <div>
+                            <h4 class="text-[10px] font-bold text-claude-textMuted uppercase tracking-widest mb-2">Descrição</h4>
+                            <p id="viewTaskDescription" class="text-sm text-claude-text leading-relaxed whitespace-pre-wrap bg-claude-dark/40 p-3 rounded-lg border border-claude-border/50"></p>
+                        </div>
+
+                        <!-- Subtasks -->
+                        <div>
+                            <div class="flex items-center justify-between mb-3">
+                                <h4 class="text-[10px] font-bold text-claude-textMuted uppercase tracking-widest">Subtarefas</h4>
+                                <span id="subtaskCount" class="text-[10px] bg-claude-accent/20 text-claude-accent px-1.5 py-0.5 rounded-full font-bold">0/0</span>
+                            </div>
+                            <div id="subtasksList" class="space-y-2 mb-4">
+                                <!-- Subtasks will be rendered here -->
+                            </div>
+                            <div class="flex gap-2">
+                                <input type="text" id="newSubtaskTitle" class="input-dark flex-1 px-3 py-1.5 rounded-lg text-xs" placeholder="Nova subtarefa...">
+                                <button onclick="addSubtask()" class="bg-claude-accent hover:bg-claude-accentHover text-claude-dark w-8 h-8 rounded-lg flex items-center justify-center transition-colors">
+                                    <i class="fas fa-plus text-xs"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Right Content: Forum (Discussion) -->
+                <div class="flex-1 flex flex-col bg-claude-dark/10">
+                    <div class="p-4 border-b border-claude-border flex items-center justify-between">
+                        <h4 class="text-[10px] font-bold text-claude-textMuted uppercase tracking-widest">
+                            <i class="fas fa-comments mr-2 text-claude-accent"></i>Discussão da Tarefa
+                        </h4>
+                    </div>
+
+                    <!-- Forum Messages -->
+                    <div id="taskUpdatesList" class="flex-1 overflow-auto p-5 space-y-6 scrollbar-custom bg-gradient-to-b from-transparent to-claude-dark/20">
+                        <!-- Updates will be rendered here -->
+                    </div>
+
+                    <!-- Forum Input -->
+                    <div class="p-4 border-t border-claude-border bg-claude-dark/40">
+                        <div id="taskUpdatePastePreview" class="hidden mb-3 p-2 bg-claude-dark rounded-lg relative inline-block border border-claude-accent/30">
+                            <img id="taskUpdatePastedImage" src="" class="max-h-24 rounded-lg">
+                            <button onclick="clearTaskUpdatePaste()" class="absolute -top-2 -right-2 bg-claude-danger text-white rounded-full w-6 h-6 flex items-center justify-center shadow-lg hover:scale-110 transition-transform">
+                                <i class="fas fa-times text-xs"></i>
+                            </button>
+                        </div>
+                        <div class="flex gap-3 items-end">
+                            <div class="flex-1 relative">
+                                <textarea id="taskForumInput" rows="2" class="input-dark w-full px-4 py-3 rounded-xl resize-none text-sm pr-12 scrollbar-custom" placeholder="Escreva um comentário ou cole uma imagem..."></textarea>
+                                <div class="absolute right-3 bottom-3 flex gap-2">
+                                    <button onclick="document.getElementById('taskUpdateImageFile').click()" class="text-claude-textMuted hover:text-claude-accent transition-colors">
+                                        <i class="fas fa-paperclip"></i>
+                                    </button>
+                                </div>
+                            </div>
+                            <button onclick="addTaskForumComment()" class="bg-claude-accent hover:bg-claude-accentHover text-claude-dark w-12 h-12 rounded-xl flex items-center justify-center transition-all hover:scale-105 shadow-lg shadow-claude-accent/10">
+                                <i class="fas fa-paper-plane"></i>
+                            </button>
+                            <input type="file" id="taskUpdateImageFile" class="hidden" accept="image/*" onchange="handleTaskUpdateFile(this)">
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+
+    <!-- Task Update Modal -->
+    <div id="taskUpdateModal" class="fixed inset-0 bg-black/70 flex items-center justify-center p-4 hidden z-50">
+        <div class="bg-claude-card border border-claude-border rounded-xl w-full max-w-lg animate-fadeIn">
+            <div class="flex items-center justify-between p-4 border-b border-claude-border">
+                <h3 class="font-semibold">Nova Atualização</h3>
+                <button class="close-modal text-claude-textMuted hover:text-claude-text">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+            <form id="taskUpdateForm" class="p-4 space-y-4">
+                <div>
+                    <label class="block text-sm font-medium text-claude-textMuted mb-1">Descrição</label>
+                    <textarea id="updateContent" rows="4" class="input-dark w-full px-4 py-2 rounded-lg resize-none" placeholder="Descreva a atualização..."></textarea>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-claude-textMuted mb-1">Imagem (opcional)</label>
+                    <input type="file" id="updateImage" class="input-dark w-full px-4 py-2 rounded-lg" accept="image/*">
+                </div>
+                <input type="hidden" id="updateTaskId">
+                <div class="flex gap-3">
+                    <button type="button" class="close-modal flex-1 bg-claude-border text-claude-text py-2 rounded-lg hover:bg-claude-border/80 transition-colors">
+                        Cancelar
+                    </button>
+                    <button type="submit" class="btn-primary flex-1 py-2 rounded-lg font-medium transition-colors">
+                        Adicionar
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Share Note Modal -->
+    <div id="shareNoteModal" class="fixed inset-0 bg-black/70 flex items-center justify-center p-4 hidden z-50">
+        <div class="bg-claude-card border border-claude-border rounded-xl w-full max-w-md animate-fadeIn">
+            <div class="flex items-center justify-between p-4 border-b border-claude-border">
+                <h3 class="font-semibold">Compartilhar Nota</h3>
+                <button class="close-modal text-claude-textMuted hover:text-claude-text">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+            <div class="p-4">
+                <label class="block text-sm font-medium text-claude-textMuted mb-2">Selecione usuários para compartilhar</label>
+                <div id="shareUsersList" class="max-h-48 overflow-auto scrollbar-custom space-y-2">
+                    <!-- Users list will be rendered here -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Shared Notes Modal -->
+    <div id="sharedNotesModal" class="fixed inset-0 bg-black/70 flex items-center justify-center p-4 hidden z-50">
+        <div class="bg-claude-card border border-claude-border rounded-xl w-full max-w-2xl max-h-[80vh] flex flex-col animate-fadeIn">
+            <div class="flex items-center justify-between p-4 border-b border-claude-border">
+                <h3 class="font-semibold"><i class="fas fa-share-alt mr-2"></i>Notas Compartilhadas Comigo</h3>
+                <button class="close-modal text-claude-textMuted hover:text-claude-text">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+            <div class="flex-1 overflow-auto scrollbar-custom p-4">
+                <div id="sharedNotesList" class="space-y-4">
+                    <!-- Shared notes will be rendered here -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Edit Note Modal -->
+    <div id="editNoteModal" class="fixed inset-0 bg-black/70 flex items-center justify-center p-4 hidden z-50">
+        <div class="bg-claude-card border border-claude-border rounded-xl w-full max-w-2xl animate-fadeIn">
+            <div class="flex items-center justify-between p-4 border-b border-claude-border">
+                <h3 class="font-semibold">Editar Nota</h3>
+                <button class="close-modal text-claude-textMuted hover:text-claude-text">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+            <form id="editNoteForm" class="p-4 space-y-4">
+                <div>
+                    <label class="block text-sm font-medium text-claude-textMuted mb-1">Título</label>
+                    <input type="text" id="editNoteTitle" class="input-dark w-full px-4 py-2 rounded-lg" required>
+                </div>
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-sm font-medium text-claude-textMuted mb-1">Cor de Fundo</label>
+                        <input type="color" id="editNoteBgColor" class="input-dark w-full h-10 rounded-lg cursor-pointer">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-claude-textMuted mb-1">Cor do Texto</label>
+                        <input type="color" id="editNoteTextColor" class="input-dark w-full h-10 rounded-lg cursor-pointer">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-claude-textMuted mb-1">Conteúdo (Markdown)</label>
+                    <textarea id="editNoteContent" rows="10" class="input-dark w-full px-4 py-2 rounded-lg resize-none font-mono text-sm"></textarea>
+                </div>
+                <input type="hidden" id="editNoteId">
+                <div class="flex gap-3">
+                    <button type="button" class="close-modal flex-1 bg-claude-border text-claude-text py-2 rounded-lg hover:bg-claude-border/80 transition-colors">
+                        Cancelar
+                    </button>
+                    <button type="submit" class="btn-primary flex-1 py-2 rounded-lg font-medium transition-colors">
+                        Salvar
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="fixed bottom-4 right-4 bg-claude-card border border-claude-border px-4 py-3 rounded-lg shadow-lg hidden animate-slideIn">
+        <div class="flex items-center gap-2">
+            <i id="toastIcon" class="fas fa-check-circle text-claude-success"></i>
+            <span id="toastMessage"></span>
+        </div>
+    </div>
+
+    <script>
+        // Data Storage
+        const API_URL = window.location.origin + '/api';
+        const DB_KEY = 'postit_data';
+        const USER_KEY = 'postit_user';
+        
+        let data = {
+            users: [],
+            projects: [],
+            notes: [],
+            tasks: [],
+            taskUpdates: [],
+            sharedNotes: [],
+            messages: [],
+            notifications: []
+        };
+        
+        let currentUser = null;
+        let currentNoteId = null;
+        let currentNote = null;
+        let currentTaskId = null;
+        let checkMessagesInterval = null;
+        let checkTasksInterval = null;
+        let currentChatUser = null;
+        let notificationsEnabled = false;
+        let chatPastedImageData = null;
+        let taskUpdatePastedImageData = null;
+        let lastMessageTimestamp = null;
+
+        
+        // API Functions
+        async function apiCall(endpoint, method = 'GET', body = null) {
+            const options = {
+                method,
+                headers: { 'Content-Type': 'application/json' }
+            };
+            if (body) options.body = JSON.stringify(body);
+            const res = await fetch(`${API_URL}${endpoint}`, options);
+            if (!res.ok) throw new Error(await res.text());
+            return res.json();
+        }
+        
+        // Load persisted state
+        function loadPersistedState() {
+            const chatState = localStorage.getItem('postit_chat_state');
+            if (chatState) {
+                const state = JSON.parse(chatState);
+                if (state.panelOpen) {
+                    setTimeout(() => {
+                        document.getElementById('chatPanel').classList.remove('hidden');
+                        if (state.currentChatUserId) {
+                            openChat(state.currentChatUserId);
+                        }
+                    }, 100);
+                }
+            }
+        }
+        
+        function saveChatState(panelOpen, chatUserId = null) {
+            localStorage.setItem('postit_chat_state', JSON.stringify({
+                panelOpen: panelOpen,
+                currentChatUserId: chatUserId
+            }));
+        }
+        
+        // Chat paste image handling
+        function setupChatPasteHandler() {
+            document.getElementById('messageInput').addEventListener('paste', handleChatPaste);
+        }
+        
+        function handleChatPaste(e) {
+            const items = e.clipboardData.items;
+            for (let i = 0; i < items.length; i++) {
+                if (items[i].type.indexOf('image') !== -1) {
+                    const blob = items[i].getAsFile();
+                    const reader = new FileReader();
+                    reader.onload = (event) => {
+                        chatPastedImageData = event.target.result;
+                        document.getElementById('chatPastedImage').src = chatPastedImageData;
+                        document.getElementById('chatPastePreview').classList.remove('hidden');
+                    };
+                    reader.readAsDataURL(blob);
+                    e.preventDefault();
+                    break;
+                }
+            }
+        }
+        
+        function clearChatPaste() {
+            chatPastedImageData = null;
+            document.getElementById('chatPastePreview').classList.add('hidden');
+            document.getElementById('chatPastedImage').src = '';
+        }
+        
+        // Initialize
+        async function init() {
+            console.log('init called');
+            try {
+                await loadAllData();
+                console.log('loadAllData done');
+                requestNotificationPermission();
+                checkAuth();
+                setupEventListeners();
+                loadPersistedState();
+                setupChatPasteHandler();
+            } catch (e) {
+                console.error('init error:', e);
+            }
+        }
+
+        
+        async function loadAllData() {
+            try {
+                data.users = await apiCall('/users');
+            } catch (e) {
+                console.error('Erro ao carregar usuários:', e);
+            }
+        }
+
+        
+        async function loadUserData() {
+            try {
+                data.projects = await apiCall(`/projects/${currentUser.id}`);
+                data.notes = await apiCall(`/notes/${currentUser.id}`);
+                data.tasks = await apiCall(`/tasks/${currentUser.id}`);
+                
+                // Admin carrega todas as tarefas
+                if (currentUser.role === 'admin') {
+                    const allTasks = await apiCall('/tasks');
+                    data.tasks = allTasks;
+                }
+                
+                data.notifications = await apiCall(`/notifications/${currentUser.id}`);
+            } catch (e) {
+                console.error('Erro ao carregar dados do usuário:', e);
+            }
+        }
+        
+        function loadData() {
+            const stored = localStorage.getItem(DB_KEY);
+            if (stored) {
+                data = JSON.parse(stored);
+            } else {
+                saveData();
+            }
+        }
+        
+        async function saveData() {
+            localStorage.setItem(DB_KEY, JSON.stringify(data));
+        }
+        
+        function checkAuth() {
+            const user = localStorage.getItem(USER_KEY);
+            if (user) {
+                currentUser = JSON.parse(user);
+                loadUserData().then(() => showMainApp());
+            }
+        }
+        
+        async function showMainApp() {
+            document.getElementById('loginScreen').classList.add('hidden');
+            document.getElementById('mainApp').classList.remove('hidden');
+            document.getElementById('userDisplay').textContent = `@${currentUser.username}`;
+            
+            if (currentUser.role === 'admin') {
+                document.getElementById('adminBadge').classList.remove('hidden');
+                document.getElementById('adminBtn').classList.remove('hidden');
+            }
+            
+            await loadUserData();
+            renderProjects();
+            renderNotes();
+            renderTasks();
+            renderChatList();
+            renderNotifications();
+            
+            // Atualizar tarefas periodicamente
+            if (checkTasksInterval) clearInterval(checkTasksInterval);
+            checkTasksInterval = setInterval(async () => {
+                await loadUserData();
+                renderTasks();
+            }, 10000);
+            
+            // Garantir que apenas um intervalo exista
+            if (checkMessagesInterval) clearInterval(checkMessagesInterval);
+            checkMessagesInterval = setInterval(checkNewMessages, 5000);
+        }
+
+        
+        function showLogin() {
+            document.getElementById('loginScreen').classList.remove('hidden');
+            document.getElementById('mainApp').classList.add('hidden');
+        }
+        
+        // Notifications
+        function requestNotificationPermission() {
+            if ('Notification' in window) {
+                Notification.requestPermission().then(permission => {
+                    notificationsEnabled = permission === 'granted';
+                });
+            }
+        }
+        
+        function showBrowserNotification(title, body) {
+            if (notificationsEnabled && document.hidden) {
+                const notification = new Notification(title, {
+                    body: body,
+                    icon: 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><text y=".9em" font-size="90">📝</text></svg>'
+                });
+                notification.onclick = () => {
+                    window.focus();
+                    notification.close();
+                };
+            }
+        }
+        
+        // Event Listeners
+        function setupEventListeners() {
+            console.log('setupEventListeners called');
+            
+            // Login Form
+            const loginForm = document.getElementById('loginForm');
+            if (loginForm) loginForm.addEventListener('submit', handleLogin);
+            
+            // Logout
+            const logoutBtn = document.getElementById('logoutBtn');
+            if (logoutBtn) logoutBtn.addEventListener('click', handleLogout);
+            
+            // Admin
+            const adminBtn = document.getElementById('adminBtn');
+            if (adminBtn) {
+                adminBtn.addEventListener('click', () => {
+                    renderUsersTable();
+                    openModal('adminModal');
+                });
+            }
+            
+            // New User
+            const newUserBtn = document.getElementById('newUserBtn');
+            if (newUserBtn) {
+                newUserBtn.addEventListener('click', () => {
+                    closeAllModals();
+                    openModal('newUserModal');
+                });
+            }
+            
+            const newUserForm = document.getElementById('newUserForm');
+            if (newUserForm) newUserForm.addEventListener('submit', handleNewUser);
+            
+            const editUserForm = document.getElementById('editUserForm');
+            if (editUserForm) editUserForm.addEventListener('submit', handleEditUser);
+            
+            // Tabs
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+            });
+            
+            // Search
+            const searchBar = document.getElementById('searchBar');
+            if (searchBar) searchBar.addEventListener('input', handleSearch);
+            
+            // Chat toggle
+            const chatToggleBtn = document.getElementById('chatToggleBtn');
+            if (chatToggleBtn) {
+                chatToggleBtn.addEventListener('click', function(e) {
+                    console.log('Chat button clicked', e);
+                    toggleChat();
+                });
+            }
+            
+            // Chat list click delegation
+            const chatListView = document.getElementById('chatListView');
+            if (chatListView) {
+                chatListView.addEventListener('click', function(e) {
+                    const chatItem = e.target.closest('[data-user-id]');
+                    if (chatItem) {
+                        console.log('Chat item clicked:', chatItem.dataset.userId);
+                        openChat(chatItem.dataset.userId);
+                    }
+                });
+            }
+            
+            // Chat search
+            const chatSearchInput = document.getElementById('chatSearchInput');
+            if (chatSearchInput) chatSearchInput.addEventListener('input', handleChatSearch);
+            
+            // Minimize chat
+            const minimizeChatBtn = document.getElementById('minimizeChatBtn');
+            if (minimizeChatBtn) {
+                minimizeChatBtn.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    minimizeChat();
+                });
+            }
+            
+            // Click on header to maximize
+            const chatHeaderEl = document.getElementById('chatHeader');
+            if (chatHeaderEl) {
+                chatHeaderEl.addEventListener('click', () => {
+                    const panel = document.getElementById('chatPanel');
+                    if (panel && panel.dataset.minimized === 'true') {
+                        maximizeChat();
+                    }
+                });
+            }
+
+            // Back to chat list
+            const backToChatList = document.getElementById('backToChatList');
+            if (backToChatList) {
+                backToChatList.addEventListener('click', () => {
+                    const chatMessagesView = document.getElementById('chatMessagesView');
+                    const chatInputArea = document.getElementById('chatInputArea');
+                    const chatListViewEl = document.getElementById('chatListView');
+                    if (chatMessagesView) {
+                        chatMessagesView.classList.add('hidden');
+                        chatMessagesView.style.display = 'none';
+                    }
+                    if (chatInputArea) chatInputArea.style.display = 'none';
+                    if (chatListViewEl) chatListViewEl.style.display = 'flex';
+                    currentChatUser = null;
+                    saveChatState(true, null);
+                });
+            }
+            
+            // Send message
+            const sendMessageBtn = document.getElementById('sendMessageBtn');
+            if (sendMessageBtn) {
+                sendMessageBtn.addEventListener('click', (e) => {
+                    e.preventDefault();
+                    sendMessage();
+                });
+            }
+            
+            const messageInput = document.getElementById('messageInput');
+            if (messageInput) {
+                messageInput.addEventListener('keypress', (e) => {
+                    if (e.key === 'Enter') {
+                        e.preventDefault();
+                        sendMessage();
+                    }
+                });
+            }
+            
+            // Notifications
+            const notificationsBtn = document.getElementById('notificationsBtn');
+            if (notificationsBtn) notificationsBtn.addEventListener('click', toggleNotifications);
+            
+            const clearNotificationsBtn = document.getElementById('clearNotificationsBtn');
+            if (clearNotificationsBtn) clearNotificationsBtn.addEventListener('click', clearNotifications);
+            
+            // New Project
+            const newProjectBtn = document.getElementById('newProjectBtn');
+            if (newProjectBtn) newProjectBtn.addEventListener('click', () => openModal('projectModal'));
+            
+            const projectForm = document.getElementById('projectForm');
+            if (projectForm) projectForm.addEventListener('submit', handleNewProject);
+            
+            // New Post-it Item
+            document.getElementById('postitItemForm').addEventListener('submit', handleNewPostitItem);
+            
+            // New Note
+            document.getElementById('newNoteBtn').addEventListener('click', () => openModal('noteModal'));
+            document.getElementById('noteForm').addEventListener('submit', handleNewNote);
+            
+            // Edit Note
+            document.getElementById('editNoteForm').addEventListener('submit', handleEditNote);
+            
+            // Edit Note Button
+            document.getElementById('editNoteBtn').addEventListener('click', () => openEditNoteModal());
+            
+            // Share Note Button
+            document.getElementById('shareNoteBtn').addEventListener('click', () => openShareNoteModal());
+            
+            // Delete Note Button
+            document.getElementById('deleteNoteBtn').addEventListener('click', handleDeleteNote);
+            
+            // Shared Notes Button
+            document.getElementById('sharedNotesBtn').addEventListener('click', () => {
+                renderSharedNotes();
+                openModal('sharedNotesModal');
+            });
+            
+            // Task Filter
+            document.getElementById('taskFilter').addEventListener('change', (e) => renderTasks(e.target.value));
+            
+            // New Task
+            document.getElementById('newTaskBtn').addEventListener('click', () => openNewTaskModal());
+            document.getElementById('taskForm').addEventListener('submit', handleNewTask);
+            
+            // Close Task
+            document.getElementById('closeTaskBtn').addEventListener('click', handleCloseTask);
+
+            
+            // Close Modals
+            document.querySelectorAll('.close-modal').forEach(btn => {
+                btn.addEventListener('click', closeAllModals);
+            });
+            
+            // Format Buttons
+            document.querySelectorAll('.format-btn').forEach(btn => {
+                btn.addEventListener('click', () => formatText(btn.dataset.format));
+            });
+            
+            // Click outside modal to close
+            document.querySelectorAll('.fixed').forEach(el => {
+                if (el) {
+                    el.addEventListener('click', (e) => {
+                        if (e.target === el && el.id && !el.id.includes('chatPanel')) closeAllModals();
+                    });
+                }
+            });
+            
+            // Close dropdowns when clicking outside
+            document.addEventListener('click', (e) => {
+                const notificationsDropdown = document.getElementById('notificationsDropdown');
+                const notificationsBtn = document.getElementById('notificationsBtn');
+                if (notificationsDropdown && notificationsBtn && !notificationsDropdown.contains(e.target) && !notificationsBtn.contains(e.target)) {
+                    notificationsDropdown.classList.add('hidden');
+                }
+            });
+        }
+        
+        // Authentication
+        async function handleLogin(e) {
+            e.preventDefault();
+            const username = document.getElementById('username').value;
+            const password = document.getElementById('password').value;
+            
+            try {
+                const user = await apiCall('/login', 'POST', { username, password });
+                currentUser = { 
+                    id: user.id, 
+                    username: user.username, 
+                    role: user.role 
+                };
+                localStorage.setItem(USER_KEY, JSON.stringify(currentUser));
+                await loadUserData();
+                showToast('Login realizado com sucesso!', 'success');
+                showMainApp();
+            } catch (err) {
+                document.getElementById('loginError').classList.remove('hidden');
+            }
+        }
+        
+        function handleLogout() {
+            localStorage.removeItem(USER_KEY);
+            currentUser = null;
+            showLogin();
+        }
+        
+        // User Management
+        async function renderUsersTable() {
+            try {
+                data.users = await apiCall('/users');
+            } catch (e) {
+                console.error('Erro ao carregar usuários:', e);
+            }
+            const tbody = document.getElementById('usersTableBody');
+            tbody.innerHTML = data.users.map(user => `
+                <tr class="border-b border-claude-border">
+                    <td class="py-2">
+                        <div class="flex items-center gap-2">
+                            <div class="w-8 h-8 rounded-full bg-claude-accent/20 flex items-center justify-center">
+                                <span class="text-claude-accent font-medium">${user.username.charAt(0).toUpperCase()}</span>
+                            </div>
+                            ${user.username}
+                            ${user.id === currentUser.id ? '<span class="text-xs text-claude-accent">(você)</span>' : ''}
+                        </div>
+                    </td>
+                    <td class="py-2">
+                        ${user.role === 'admin' ? 
+                            '<span class="text-xs bg-claude-accent/20 text-claude-accent px-2 py-0.5 rounded"><i class="fas fa-crown mr-1"></i>Admin</span>' : 
+                            '<span class="text-xs bg-claude-border text-claude-textMuted px-2 py-0.5 rounded">Usuário</span>'}
+                    </td>
+                    <td class="py-2 text-sm text-claude-textMuted">${formatDate(user.created_at)}</td>
+                    <td class="py-2">
+                        ${user.id !== currentUser.id ? `
+                            <button onclick="editUser('${user.id}')" class="text-claude-textMuted hover:text-claude-accent mr-2">
+                                <i class="fas fa-edit"></i>
+                            </button>
+                            <button onclick="deleteUser('${user.id}')" class="text-claude-textMuted hover:text-claude-danger">
+                                <i class="fas fa-trash"></i>
+                            </button>
+                        ` : '<span class="text-claude-textMuted text-xs">-</span>'}
+                    </td>
+                </tr>
+            `).join('');
+        }
+        
+        async function handleNewUser(e) {
+            e.preventDefault();
+            const username = document.getElementById('newUsername').value;
+            const password = document.getElementById('newPassword').value;
+            const role = document.getElementById('newUserRole').value;
+            
+            try {
+                await apiCall('/users', 'POST', { username, password, role });
+                await renderUsersTable();
+                closeAllModals();
+                document.getElementById('newUsername').value = '';
+                document.getElementById('newPassword').value = '';
+                showToast('Usuário criado com sucesso!', 'success');
+            } catch (err) {
+                showToast('Erro ao criar usuário', 'error');
+            }
+        }
+        
+        async function editUser(id) {
+            try {
+                const user = data.users.find(u => u.id == id);
+                if (user) {
+                    const idEl = document.getElementById('editUserId');
+                    const nameEl = document.getElementById('editUsername');
+                    const roleEl = document.getElementById('editUserRole');
+                    
+                    if (idEl) idEl.value = user.id;
+                    if (nameEl) nameEl.value = user.username;
+                    if (roleEl) roleEl.value = user.role;
+                    
+                    document.getElementById('editPassword').value = '';
+                    openModal('editUserModal');
+                }
+            } catch (e) {
+                console.error('Erro ao abrir edição de usuário:', e);
+            }
+        }
+
+        
+        async function handleEditUser(e) {
+            e.preventDefault();
+            const id = document.getElementById('editUserId').value;
+            const username = document.getElementById('editUsername').value;
+            const password = document.getElementById('editPassword').value;
+            const role = document.getElementById('editUserRole').value;
+            
+            try {
+                await apiCall(`/users/${id}`, 'PUT', { username, password, role });
+                await renderUsersTable();
+                closeAllModals();
+                showToast('Usuário atualizado!', 'success');
+            } catch (err) {
+                showToast('Erro ao atualizar usuário', 'error');
+            }
+        }
+        
+        async function deleteUser(id) {
+            if (confirm('Tem certeza que deseja excluir este usuário?')) {
+                try {
+                    await apiCall(`/users/${id}`, 'DELETE');
+                    await renderUsersTable();
+                    showToast('Usuário excluído', 'success');
+                } catch (err) {
+                    showToast('Erro ao excluir usuário', 'error');
+                }
+            }
+        }
+        
+        // Shared Notes
+        async function renderSharedNotes() {
+            const list = document.getElementById('sharedNotesList');
+            try {
+                const shared = await apiCall(`/notes/shared/${currentUser.id}`);
+                if (!shared || shared.length === 0) {
+                    list.innerHTML = '<p class="text-center text-claude-textMuted py-8">Nenhuma nota compartilhada</p>';
+                    return;
+                }
+                
+                list.innerHTML = shared.map(note => `
+                    <div class="bg-claude-dark/40 border border-claude-border p-4 rounded-xl mb-4">
+                        <div class="flex items-center justify-between mb-2">
+                            <h4 class="font-semibold" style="color: ${note.text_color || '#e8e8e8'}">${escapeHtml(note.title)}</h4>
+                            <span class="text-[10px] bg-claude-accent/20 text-claude-accent px-2 py-0.5 rounded uppercase">Por: @${note.shared_by_username || 'usuário'}</span>
+                        </div>
+                        <p class="text-sm text-claude-textMuted line-clamp-3 mb-3">${escapeHtml(note.content)}</p>
+                        <button onclick='viewSharedNote(${JSON.stringify(note).replace(/'/g, "&#39;")})' class="text-xs text-claude-accent hover:underline">Ver nota completa</button>
+                    </div>
+                `).join('');
+            } catch (e) {
+                showToast('Erro ao carregar notas compartilhadas', 'error');
+            }
+        }
+        
+        function viewSharedNote(note) {
+            document.getElementById('viewNoteTitle').textContent = note.title;
+            document.getElementById('viewNoteTitle').style.color = note.text_color || '#e8e8e8';
+            document.getElementById('viewNoteContent').innerHTML = parseMarkdown(note.content);
+            document.getElementById('viewNoteContent').style.color = note.text_color || '#e8e8e8';
+            
+            // Ocultar botões de ação para notas de terceiros
+            document.getElementById('editNoteBtn').classList.add('hidden');
+            document.getElementById('shareNoteBtn').classList.add('hidden');
+            document.getElementById('deleteNoteBtn').classList.add('hidden');
+            
+            openModal('viewNoteModal');
+        }
+
+        async function toggleShareNote(userId) {
+            try {
+                // Como não temos um endpoint direto para checar se já está compartilhado sem buscar todos, 
+                // o servidor lida com o conflito ou nós apenas enviamos o POST.
+                // Na lógica atual do server.js, /api/notes/:id/share sempre insere.
+                await apiCall(`/notes/${currentNoteId}/share`, 'POST', { shared_with: userId, user_id: currentUser.id });
+                showToast('Nota compartilhada!', 'success');
+            } catch (e) {
+                showToast('Erro ao compartilhar nota ou já compartilhada', 'info');
+            }
+        }
+
+        function openShareNoteModal() {
+            const list = document.getElementById('shareUsersList');
+            list.innerHTML = data.users.filter(u => u.id !== currentUser.id).map(user => `
+                <div class="flex items-center justify-between p-2 hover:bg-claude-border/30 rounded-lg">
+                    <div class="flex items-center gap-2">
+                         <div class="w-8 h-8 rounded-full bg-claude-accent/20 flex items-center justify-center">
+                            <span class="text-claude-accent text-sm font-medium">${user.username.charAt(0).toUpperCase()}</span>
+                        </div>
+                        <span>${user.username}</span>
+                    </div>
+                    <button onclick="toggleShareNote('${user.id}')" class="text-xs bg-claude-accent/10 text-claude-accent px-3 py-1 rounded hover:bg-claude-accent/20 transition-colors">
+                        Compartilhar
+                    </button>
+                </div>
+            `).join('');
+            openModal('shareNoteModal');
+        }
+
+        
+        // Tabs
+        function switchTab(tab) {
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                if (btn.dataset.tab === tab) {
+                    btn.classList.remove('tab-inactive');
+                    btn.classList.add('tab-active');
+                } else {
+                    btn.classList.remove('tab-active');
+                    btn.classList.add('tab-inactive');
+                }
+            });
+            
+            document.querySelectorAll('.tab-content').forEach(content => {
+                content.classList.add('hidden');
+            });
+            
+            if (tab === 'postit') {
+                document.getElementById('postitTab').classList.remove('hidden');
+            } else if (tab === 'notes') {
+                document.getElementById('notesTab').classList.remove('hidden');
+            } else if (tab === 'tasks') {
+                document.getElementById('tasksTab').classList.remove('hidden');
+                renderTasks();
+            }
+        }
+        
+        // Tasks
+        function renderTasks(filter = 'all') {
+            const list = document.getElementById('tasksList');
+            let tasks = data.tasks;
+            
+            if (filter === 'assigned') {
+                tasks = tasks.filter(t => t.assigned_to === currentUser.id);
+            } else if (filter === 'created') {
+                tasks = tasks.filter(t => t.created_by === currentUser.id);
+            } else if (filter === 'open') {
+                tasks = tasks.filter(t => t.status === 'open');
+            } else if (filter === 'closed') {
+                tasks = tasks.filter(t => t.status === 'closed');
+            }
+            
+            if (currentUser.role !== 'admin') {
+                tasks = tasks.filter(t => t.assigned_to == currentUser.id || t.created_by == currentUser.id);
+            }
+
+            // Se for admin, mostrar todas as tarefas
+            if (currentUser.role === 'admin') {
+                // admin vê todas as tarefas
+            }
+            if (tasks.length === 0) {
+                list.innerHTML = `
+                    <div class="text-center py-12">
+                        <i class="fas fa-tasks text-4xl text-claude-textMuted mb-4"></i>
+                        <p class="text-claude-textMuted">Nenhuma tarefa encontrada</p>
+                    </div>
+                `;
+                return;
+            }
+            
+            list.innerHTML = tasks.map(task => {
+                const assigned = data.users.find(u => u.id == task.assigned_to);
+                const creator = data.users.find(u => u.id == task.created_by);
+                const updates = data.taskUpdates ? data.taskUpdates.filter(u => u.task_id == task.id).length : 0;
+
+                const statusClass = task.status === 'open' ? 'bg-claude-warning/20 text-claude-warning' : 'bg-claude-success/20 text-claude-success';
+                const statusIcon = task.status === 'open' ? 'fa-clock' : 'fa-check-circle';
+                
+                return `
+                    <div class="postit-card rounded-xl p-4 animate-fadeIn cursor-pointer" onclick="viewTask('${task.id}')">
+                        <div class="flex items-center justify-between">
+                            <div class="flex items-center gap-3">
+                                <span class="${statusClass} text-xs px-2 py-1 rounded font-medium">
+                                    <i class="fas fa-${statusIcon} mr-1"></i>${task.status === 'open' ? 'Aberta' : 'Fechada'}
+                                </span>
+                                <h3 class="font-semibold">${escapeHtml(task.title)}</h3>
+                            </div>
+                            <span class="text-xs text-claude-textMuted">${formatDate(task.created_at)}</span>
+                        </div>
+                        <p class="text-sm text-claude-textMuted mt-2 line-clamp-2">${escapeHtml(task.description)}</p>
+                             <span><i class="fas fa-user mr-1"></i>${assigned ? assigned.username : 'Não atribuída'}</span>
+                             <span><i class="fas fa-plus-circle mr-1"></i>${updates} atualização${updates !== 1 ? 's' : ''}</span>
+                             ${creator ? (creator.id != currentUser.id ? `<span><i class="fas fa-user-plus mr-1"></i>Criada por @${creator.username}</span>` : '') : ''}
+
+                    </div>
+                `;
+            }).join('');
+
+        }
+        
+        function openNewTaskModal(userId = null) {
+            document.getElementById('taskId').value = '';
+            document.getElementById('taskTitle').value = '';
+            document.getElementById('taskDescription').value = '';
+            document.getElementById('taskFromChat').value = 'false';
+            
+            const assignSection = document.getElementById('adminAssignSection');
+            const select = document.getElementById('taskAssignedTo');
+            
+            if (currentUser.role === 'admin') {
+                assignSection.classList.remove('hidden');
+                select.innerHTML = data.users.map(u => 
+                    `<option value="${u.id}" ${userId === u.id ? 'selected' : ''}>${u.username}</option>`
+                ).join('');
+            } else {
+                assignSection.classList.add('hidden');
+                select.value = currentUser.id;
+            }
+            
+            openModal('taskModal');
+        }
+        
+        function openNewTaskFromChat() {
+            document.getElementById('taskFromChat').value = 'true';
+            openNewTaskModal(currentChatUser.id);
+        }
+        
+        async function handleNewTask(e) {
+            e.preventDefault();
+            const title = document.getElementById('taskTitle').value;
+            const description = document.getElementById('taskDescription').value;
+            const assignedTo = currentUser.role === 'admin' ? parseInt(document.getElementById('taskAssignedTo').value) : currentUser.id;
+            const fromChat = document.getElementById('taskFromChat').value === 'true';
+            const existingId = document.getElementById('taskId').value;
+            
+            try {
+                let task;
+                if (existingId) {
+                    await apiCall(`/tasks/${existingId}`, 'PUT', {
+                        title,
+                        description,
+                        assigned_to: assignedTo,
+                        status: 'open'
+                    });
+                    showToast('Tarefa atualizada!', 'success');
+                } else {
+                    task = await apiCall('/tasks', 'POST', {
+                        title,
+                        description,
+                        assigned_to: assignedTo,
+                        created_by: currentUser.id
+                    });
+                    showToast('Tarefa criada com sucesso!', 'success');
+                    
+                    // Se foi criada via chat ou para outro usuário, envia mensagem automática
+                    if (assignedTo !== currentUser.id) {
+                        await apiCall('/messages', 'POST', {
+                            sender_id: currentUser.id,
+                            receiver_id: assignedTo,
+                            text: `[TASK:${task.id}:${title}]`
+                        });
+                        
+                        // Também cria uma notificação formal no sistema
+                        await apiCall('/notifications', 'POST', {
+                            user_id: assignedTo,
+                            message: `Nova tarefa atribuída: ${title}`
+                        });
+
+                        
+                        if (currentChatUser && currentChatUser.id === assignedTo) {
+                            renderMessages();
+                        }
+                    }
+                }
+                
+                await loadUserData();
+                renderTasks();
+                closeAllModals();
+            } catch (err) {
+                console.error('Erro ao salvar tarefa:', err);
+                showToast('Erro ao salvar tarefa', 'error');
+            }
+        }
+
+        async function viewTask(id) {
+            console.log('viewTask called with id:', id, typeof id);
+            const taskId = parseInt(id);
+            console.log('parsed taskId:', taskId);
+            const task = data.tasks.find(t => t.id === taskId);
+            console.log('found task:', task);
+
+            if (!task) {
+                console.error('Tarefa não encontrada:', id, data.tasks);
+                return;
+            }
+            
+            currentTaskId = taskId;
+            document.getElementById('viewTaskTitle').textContent = task.title;
+            document.getElementById('viewTaskDescription').textContent = task.description;
+            
+            const assigned = data.users.find(u => u.id === task.assigned_to);
+            document.getElementById('viewTaskAssigned').textContent = assigned ? assigned.username : 'Não atribuída';
+            document.getElementById('viewTaskCreated').textContent = formatDate(task.created_at);
+            
+            const statusEl = document.getElementById('viewTaskStatus');
+            if (task.status === 'open') {
+                statusEl.className = 'text-[10px] px-2 py-0.5 rounded font-bold bg-claude-warning/20 text-claude-warning border border-claude-warning/30';
+                statusEl.innerHTML = '<i class="fas fa-clock mr-1"></i>ABERTA';
+                document.getElementById('closeTaskBtn').classList.remove('hidden');
+            } else {
+                statusEl.className = 'text-[10px] px-2 py-0.5 rounded font-bold bg-claude-success/20 text-claude-success border border-claude-success/30';
+                statusEl.innerHTML = '<i class="fas fa-check-circle mr-1"></i>CONCLUÍDA';
+                document.getElementById('closeTaskBtn').classList.add('hidden');
+            }
+            
+            // Setup paste handler for forum
+            setupTaskForumPasteHandler();
+            
+            await renderTaskUpdates(id);
+            await renderSubtasks(id);
+            openModal('viewTaskModal');
+        }
+
+        async function renderTaskUpdates(taskId) {
+            const list = document.getElementById('taskUpdatesList');
+            const updates = await apiCall(`/tasks/${taskId}/updates`);
+            
+            if (updates.length === 0) {
+                list.innerHTML = `
+                    <div class="flex flex-col items-center justify-center py-12 text-claude-textMuted opacity-50">
+                        <i class="fas fa-comments text-4xl mb-3"></i>
+                        <p class="text-sm">Nenhum comentário por aqui ainda.</p>
+                        <p class="text-[10px] mt-1 uppercase tracking-widest">Seja o primeiro a debater!</p>
+                    </div>
+                `;
+                return;
+            }
+            
+            list.innerHTML = updates.map(update => {
+                const author = data.users.find(u => u.id === update.author_id);
+                const isAuthor = author && author.id === currentUser.id;
+                
+                let content = '';
+                if (update.image) {
+                    content += `<img src="${update.image}" class="mt-2 max-w-full rounded-xl border border-claude-border shadow-lg mb-2" style="max-height: 300px;">`;
+                }
+                if (update.content) {
+                    content += `<p class="text-sm leading-relaxed">${escapeHtml(update.content)}</p>`;
+                }
+                
+                return `
+                    <div class="flex gap-4 ${isAuthor ? 'flex-row-reverse' : ''} group">
+                        <div class="w-8 h-8 rounded-full bg-claude-accent/20 flex items-center justify-center shrink-0 border border-claude-accent/10">
+                            <span class="text-claude-accent text-xs font-bold">${author ? author.username.charAt(0).toUpperCase() : '?'}</span>
+                        </div>
+                        <div class="flex-1 max-w-[85%]">
+                            <div class="flex items-center gap-2 mb-1 ${isAuthor ? 'justify-end' : ''}">
+                                <span class="text-[10px] font-bold text-claude-accent uppercase tracking-tighter">${author ? author.username : 'Desconhecido'}</span>
+                                <span class="text-[9px] text-claude-textMuted">${formatDate(update.created_at)}</span>
+                            </div>
+                            <div class="bg-claude-card border border-claude-border/50 p-4 rounded-2xl shadow-sm ${isAuthor ? 'rounded-tr-none bg-claude-accent/5' : 'rounded-tl-none'}">
+                                ${content}
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+            
+            list.scrollTop = list.scrollHeight;
+        }
+
+        // Subtasks Logic
+        async function renderSubtasks(taskId) {
+            const list = document.getElementById('subtasksList');
+            const subtasks = await apiCall(`/tasks/${taskId}/subtasks`);
+            
+            const completed = subtasks.filter(s => s.completed).length;
+            document.getElementById('subtaskCount').textContent = `${completed}/${subtasks.length}`;
+            
+            if (subtasks.length === 0) {
+                list.innerHTML = '<p class="text-[10px] text-claude-textMuted italic py-2">Nenhuma subtarefa</p>';
+                return;
+            }
+            
+            list.innerHTML = subtasks.map(s => `
+                <div class="flex items-center gap-2 group bg-claude-dark/30 p-2 rounded-lg border border-transparent hover:border-claude-accent/20 transition-all">
+                    <input type="checkbox" ${s.completed ? 'checked' : ''} 
+                           onchange="toggleSubtask(${s.id}, this.checked)"
+                           class="w-4 h-4 rounded border-claude-border bg-claude-dark text-claude-accent focus:ring-claude-accent cursor-pointer">
+                    <span class="flex-1 text-xs ${s.completed ? 'line-through text-claude-textMuted' : 'text-claude-text'} cursor-pointer" onclick="this.previousElementSibling.click()">
+                        ${escapeHtml(s.title)}
+                    </span>
+                    <button onclick="deleteSubtask(${s.id})" class="text-claude-textMuted hover:text-claude-danger opacity-0 group-hover:opacity-100 transition-opacity">
+                        <i class="fas fa-trash-alt text-[10px]"></i>
+                    </button>
+                </div>
+            `).join('');
+        }
+
+        async function addSubtask() {
+            const input = document.getElementById('newSubtaskTitle');
+            const title = input.value.trim();
+            if (!title || !currentTaskId) return;
+            
+            try {
+                await apiCall(`/tasks/${currentTaskId}/subtasks`, 'POST', { title });
+                input.value = '';
+                renderSubtasks(currentTaskId);
+            } catch (e) {
+                showToast('Erro ao adicionar subtarefa', 'error');
+            }
+        }
+
+        async function toggleSubtask(id, completed) {
+            try {
+                await apiCall(`/subtasks/${id}`, 'PUT', { completed: completed ? 1 : 0 });
+                renderSubtasks(currentTaskId);
+            } catch (e) {
+                showToast('Erro ao atualizar subtarefa', 'error');
+            }
+        }
+
+        async function deleteSubtask(id) {
+            if (!confirm('Excluir esta subtarefa?')) return;
+            try {
+                await apiCall(`/subtasks/${id}`, 'DELETE');
+                renderSubtasks(currentTaskId);
+            } catch (e) {
+                showToast('Erro ao excluir subtarefa', 'error');
+            }
+        }
+
+        // Forum Image Paste Handler
+        function setupTaskForumPasteHandler() {
+            const input = document.getElementById('taskForumInput');
+            if (!input) return;
+            
+            input.onpaste = function(e) {
+                const items = (e.clipboardData || e.originalEvent.clipboardData).items;
+                for (const item of items) {
+                    if (item.type.indexOf("image") !== -1) {
+                        const blob = item.getAsFile();
+                        const reader = new FileReader();
+                        reader.onload = function(event) {
+                            taskUpdatePastedImageData = event.target.result;
+                            document.getElementById('taskUpdatePastedImage').src = taskUpdatePastedImageData;
+                            document.getElementById('taskUpdatePastePreview').classList.remove('hidden');
+                        };
+                        reader.readAsDataURL(blob);
+                    }
+                }
+            };
+        }
+
+        function clearTaskUpdatePaste() {
+            taskUpdatePastedImageData = null;
+            document.getElementById('taskUpdatePastePreview').classList.add('hidden');
+            document.getElementById('taskUpdateImageFile').value = '';
+        }
+
+        function handleTaskUpdateFile(input) {
+            if (input.files && input.files[0]) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    taskUpdatePastedImageData = e.target.result;
+                    document.getElementById('taskUpdatePastedImage').src = taskUpdatePastedImageData;
+                    document.getElementById('taskUpdatePastePreview').classList.remove('hidden');
+                };
+                reader.readAsDataURL(input.files[0]);
+            }
+        }
+
+        async function addTaskForumComment() {
+            const input = document.getElementById('taskForumInput');
+            const content = input.value.trim();
+            
+            if (!content && !taskUpdatePastedImageData) return;
+            
+            try {
+                await apiCall(`/tasks/${currentTaskId}/updates`, 'POST', {
+                    content: content,
+                    image: taskUpdatePastedImageData,
+                    author_id: currentUser.id
+                });
+                
+                input.value = '';
+                clearTaskUpdatePaste();
+                renderTaskUpdates(currentTaskId);
+                
+                // Notificar usuário atribuído
+                const task = data.tasks.find(t => t.id === currentTaskId);
+                if (task) {
+                    const notifyId = currentUser.id === task.assigned_to ? task.created_by : task.assigned_to;
+                    await apiCall('/notifications', 'POST', {
+                        user_id: notifyId,
+                        message: `Novo comentário na tarefa: ${task.title}`
+                    });
+                }
+            } catch (e) {
+                showToast('Erro ao enviar comentário', 'error');
+            }
+        }
+        async function handleCloseTask() {
+            if (!confirm('Deseja marcar esta tarefa como concluída?')) return;
+            const task = data.tasks.find(t => t.id === currentTaskId);
+            if (!task) return;
+            
+            try {
+                await apiCall(`/tasks/${currentTaskId}`, 'PUT', {
+                    title: task.title,
+                    description: task.description,
+                    assigned_to: task.assigned_to,
+                    status: 'closed'
+                });
+                
+                showToast('Tarefa concluída!', 'success');
+                await loadUserData();
+                renderTasks();
+                closeAllModals();
+            } catch (e) {
+                showToast('Erro ao concluir tarefa', 'error');
+            }
+        }
+        
+        // Notes Sharing
+        function openShareNoteModal() {
+            const list = document.getElementById('shareUsersList');
+            list.innerHTML = data.users.filter(u => u.id !== currentUser.id && u.id !== currentNote?.userId).map(user => {
+                const isShared = data.sharedNotes.some(s => s.noteId === currentNoteId && s.sharedWith === user.id);
+                return `
+                    <div class="flex items-center justify-between p-2 hover:bg-claude-border/30 rounded-lg">
+                        <div class="flex items-center gap-2">
+                            <div class="w-8 h-8 rounded-full bg-claude-accent/20 flex items-center justify-center">
+                                <span class="text-claude-accent text-sm font-medium">${user.username.charAt(0).toUpperCase()}</span>
+                            </div>
+                            <span>${user.username}</span>
+                        </div>
+                        <input type="checkbox" class="share-checkbox" value="${user.id}" ${isShared ? 'checked' : ''} 
+                               onchange="toggleShareNote('${user.id}')">
+                    </div>
+                `;
+            }).join('');
+            
+            openModal('shareNoteModal');
+        }
+        
+        function toggleShareNote(userId) {
+            const existingIndex = data.sharedNotes.findIndex(s => s.noteId === currentNoteId && s.sharedWith === userId);
+            
+            if (existingIndex >= 0) {
+                data.sharedNotes.splice(existingIndex, 1);
+                showToast('Nota descompartilhada', 'success');
+            } else {
+                const note = data.notes.find(n => n.id === currentNoteId);
+                data.sharedNotes.push({
+                    noteId: currentNoteId,
+                    sharedWith: userId,
+                    sharedBy: currentUser.id,
+                    sharedAt: new Date().toISOString()
+                });
+                
+                const user = data.users.find(u => u.id === userId);
+                addNotification(`Nota "${note.title}" compartilhada com você`);
+                showToast('Nota compartilhada!', 'success');
+            }
+            saveData();
+        }
+        
+        function renderSharedNotes() {
+            const list = document.getElementById('sharedNotesList');
+            const shared = data.sharedNotes.filter(s => s.sharedWith === currentUser.id);
+            
+            if (shared.length === 0) {
+                list.innerHTML = `
+                    <div class="text-center py-8 text-claude-textMuted">
+                        <i class="fas fa-share-alt text-3xl mb-2"></i>
+                        <p>Nenhuma nota compartilhada com você</p>
+                    </div>
+                `;
+                return;
+            }
+            
+            list.innerHTML = shared.map(s => {
+                const note = data.notes.find(n => n.id === s.noteId);
+                if (!note) return '';
+                
+                const sharedBy = data.users.find(u => u.id === s.sharedBy);
+                return `
+                    <div class="postit-card rounded-xl p-4 cursor-pointer hover:scale-[1.01] transition-transform" 
+                         onclick="viewNote('${note.id}')">
+                        <div class="flex items-center justify-between">
+                            <h3 class="font-semibold">${escapeHtml(note.title)}</h3>
+                            <span class="text-xs text-claude-textMuted">${formatDate(note.updatedAt)}</span>
+                        </div>
+                        <p class="text-sm text-claude-textMuted mt-2 line-clamp-2">${escapeHtml(note.content.substring(0, 100))}</p>
+                        <p class="text-xs text-claude-accent mt-2"><i class="fas fa-share mr-1"></i>Compartilhado por ${sharedBy ? sharedBy.username : 'desconhecido'}</p>
+                    </div>
+                `;
+            }).join('');
+        }
+        
+        // Chat - Show create task button for admin (Logic defined below to avoid duplication)
+
+        
+        // Search
+        function handleSearch(e) {
+            const query = e.target.value.toLowerCase();
+            
+            if (query === '') {
+                renderProjects();
+                renderNotes();
+                return;
+            }
+            
+            const filteredProjects = data.projects.filter(p => 
+                p.name.toLowerCase().includes(query) ||
+                p.items.some(i => i.title.toLowerCase().includes(query) || i.content.toLowerCase().includes(query))
+            );
+            renderProjects(filteredProjects);
+            
+            const filteredNotes = data.notes.filter(n => 
+                n.title.toLowerCase().includes(query) || 
+                n.content.toLowerCase().includes(query)
+            );
+            renderNotes(filteredNotes);
+        }
+        
+        // Chat
+        function toggleChat() {
+            console.log('toggleChat called');
+            const panel = document.getElementById('chatPanel');
+            const isHidden = panel.classList.contains('hidden');
+            const isMinimized = panel.dataset.minimized === 'true';
+            
+            console.log('Panel hidden:', isHidden, 'minimized:', isMinimized);
+            
+            if (isHidden) {
+                panel.classList.remove('hidden');
+                panel.style.height = '400px';
+                panel.dataset.minimized = 'false';
+                document.getElementById('chatListView').style.display = 'flex';
+                document.getElementById('chatMessagesView').style.display = 'none';
+                document.getElementById('chatInputArea').style.display = 'none';
+                console.log('Calling renderChatList');
+                renderChatList();
+            } else if (!isMinimized) {
+                minimizeChat();
+            } else {
+                maximizeChat();
+            }
+            
+            saveChatState(!isHidden || isMinimized, currentChatUser ? currentChatUser.id : null);
+        }
+        
+        async function renderChatList(filteredChats = null) {
+            console.log('renderChatList called, data.users:', data.users);
+            const chatListView = document.getElementById('chatListView');
+            const listContainer = document.getElementById('chatListContent');
+            
+            if (!data.users || data.users.length === 0) {
+                console.log('No users loaded, fetching...');
+                try {
+                    data.users = await apiCall('/users');
+                } catch (e) {
+                    console.error('Error loading users:', e);
+                }
+            }
+            
+            const otherUsers = data.users.filter(u => u.id !== currentUser.id);
+            
+            if (otherUsers.length === 0) {
+                if (listContainer) listContainer.innerHTML = `
+                    <div class="p-4 text-center text-claude-textMuted">
+                        <i class="fas fa-users text-2xl mb-2"></i>
+                        <p>Nenhum usuário disponível</p>
+                    </div>
+                `;
+                return;
+            }
+            
+            let chats;
+            if (filteredChats) {
+                chats = filteredChats;
+            } else {
+                chats = [];
+                for (const user of otherUsers) {
+                    try {
+                        const messages = await apiCall(`/messages/${currentUser.id}/${user.id}`);
+                        const lastMessage = messages[messages.length - 1];
+                        const unreadCount = messages.filter(m => m.sender_id == user.id && !m.read).length;
+                        if (lastMessage) {
+                            chats.push({ user, lastMessage, unreadCount });
+                        }
+                    } catch (e) {
+                        console.error('Erro ao buscar mensagens:', e);
+                    }
+                }
+                chats.sort((a, b) => new Date(b.lastMessage.created_at) - new Date(a.lastMessage.created_at));
+            }
+            
+            const top5Chats = chats.slice(0, 5);
+            
+            const html = top5Chats.length === 0 ? 
+                `<div class="p-4 text-center text-claude-textMuted">
+                    <i class="fas fa-comment-slash text-2xl mb-2"></i>
+                    <p>Sem conversas</p>
+                    <button onclick="document.getElementById('newChatBtn').click()" class="text-claude-accent text-sm mt-2">Iniciar conversa</button>
+                </div>` :
+                top5Chats.map(({ user, lastMessage, unreadCount }) => `
+                    <div data-user-id="${user.id}" onclick="openChat('${user.id}')" class="flex items-center gap-3 p-3 hover:bg-claude-border/30 cursor-pointer border-b border-claude-border">
+                        <div class="relative">
+                            <div class="w-10 h-10 rounded-full bg-claude-accent/20 flex items-center justify-center">
+                                <span class="text-claude-accent font-medium">${user.username.charAt(0).toUpperCase()}</span>
+                            </div>
+                            <div class="online-indicator"></div>
+                        </div>
+                        <div class="flex-1 min-w-0">
+                            <div class="flex items-center justify-between">
+                                <span class="font-medium truncate">${user.username}</span>
+                                <span class="text-xs text-claude-textMuted">${formatMessageTime(lastMessage.created_at)}</span>
+                            </div>
+                            <p class="text-sm text-claude-textMuted truncate">${lastMessage.sender_id == currentUser.id ? 'Você: ' : ''}${lastMessage.text || (lastMessage.image ? '[Imagem]' : '')}</p>
+                        </div>
+                        ${unreadCount > 0 ? `<span class="notification-badge">${unreadCount}</span>` : ''}
+                    </div>
+                `).join('');
+            
+            if (listContainer) {
+                listContainer.innerHTML = html;
+            }
+            
+            updateChatBadge();
+        }
+        
+        function renderUsersForChat() {
+            const list = document.getElementById('usersChatList');
+            const otherUsers = data.users.filter(u => u.id !== currentUser.id);
+            
+            list.innerHTML = otherUsers.map(user => `
+                <div data-user-id="${user.id}" onclick="startChatWith('${user.id}')" class="flex items-center gap-3 p-2 hover:bg-claude-border/30 cursor-pointer rounded-lg">
+                    <div class="w-8 h-8 rounded-full bg-claude-accent/20 flex items-center justify-center">
+                        <span class="text-claude-accent text-sm font-medium">${user.username.charAt(0).toUpperCase()}</span>
+                    </div>
+                    <span>${user.username}</span>
+                </div>
+            `).join('');
+        }
+        
+        async function handleChatSearch(e) {
+            const query = e.target.value.toLowerCase().trim();
+            
+            if (!query) {
+                renderChatList();
+                return;
+            }
+            
+            const otherUsers = data.users.filter(u => u.id !== currentUser.id);
+            const filteredUsers = otherUsers.filter(u => u.username.toLowerCase().includes(query));
+            
+            const chats = [];
+            for (const user of filteredUsers) {
+                try {
+                    const messages = await apiCall(`/messages/${currentUser.id}/${user.id}`);
+                    const lastMessage = messages[messages.length - 1];
+                    const unreadCount = messages.filter(m => m.sender_id == user.id && !m.read).length;
+                    if (lastMessage) {
+                        chats.push({ user, lastMessage, unreadCount });
+                    }
+                } catch (e) {
+                    console.error('Erro ao buscar mensagens:', e);
+                }
+            }
+            
+            renderChatList(chats);
+        }
+        
+        function startChatWith(userId) {
+            closeAllModals();
+            openChat(userId);
+        }
+        
+        async function openChat(userId) {
+            console.log('openChat called with userId:', userId, typeof userId);
+            const parsedId = parseInt(userId);
+            currentChatUser = data.users.find(u => u.id === parsedId);
+            console.log('currentChatUser found:', currentChatUser, 'parsedId:', parsedId);
+            if (!currentChatUser) {
+                console.error('User not found in data.users:', userId, data.users);
+                return;
+            }
+
+            document.getElementById('chatListView').style.display = 'none';
+            document.getElementById('chatMessagesView').classList.remove('hidden');
+            document.getElementById('chatMessagesView').style.display = 'flex';
+            document.getElementById('chatInputArea').style.display = 'block';
+
+            
+            document.getElementById('chatUserInfo').innerHTML = `
+                <div class="w-8 h-8 rounded-full bg-claude-accent/20 flex items-center justify-center">
+                    <span class="text-claude-accent text-sm font-medium">${currentChatUser.username.charAt(0).toUpperCase()}</span>
+                </div>
+                <span class="font-medium">${currentChatUser.username}</span>
+            `;
+            
+            // Task creation button for admin
+            const createTaskBtn = document.getElementById('createTaskFromChatBtn');
+            if (createTaskBtn) {
+                if (currentUser.role === 'admin') {
+                    createTaskBtn.classList.remove('hidden');
+                } else {
+                    createTaskBtn.classList.add('hidden');
+                }
+            }
+
+            renderMessages();
+            
+            try {
+                // Notifica o servidor que lemos as mensagens
+                await apiCall(`/messages/read/${currentUser.id}/${userId}`, 'PUT');
+                updateChatBadge();
+                saveChatState(true, userId);
+            } catch (e) {
+                console.error('Erro ao marcar como lido:', e);
+            }
+        }
+        
+        async function renderMessages(messages = null) {
+            const container = document.getElementById('messagesContainer');
+            
+            if (!messages) {
+                try {
+                    messages = await apiCall(`/messages/${currentUser.id}/${currentChatUser.id}`);
+                } catch (e) {
+                    messages = [];
+                }
+            }
+            
+            const isAdmin = currentUser.role === 'admin';
+            
+            container.innerHTML = messages.map(m => {
+                let content = '';
+                const isSent = m.sender_id == currentUser.id;
+                const sender = data.users.find(u => u.id == m.sender_id);
+                const senderName = sender ? sender.username : 'Usuário';
+
+                // Detect Task Card: [TASK:id:title]
+                const taskMatch = m.text ? m.text.trim().match(/\[TASK:(\d+):(.+)\]/) : null;
+                
+                if (taskMatch) {
+                    const taskId = taskMatch[1];
+                    const taskTitle = taskMatch[2].replace(/\]$/, '');
+                    content = `
+                        <div class="bg-claude-dark/40 border border-claude-accent/20 rounded-lg p-2 mt-1 shadow-inner">
+                            <div class="flex items-center gap-1.5 mb-1.5">
+                                <i class="fas fa-clipboard-check text-claude-accent text-[10px]"></i>
+                                <span class="text-[9px] font-bold text-claude-accent tracking-wider uppercase">Nova Tarefa</span>
+                            </div>
+                            <p class="text-xs font-medium text-claude-text mb-2 leading-snug">${escapeHtml(taskTitle)}</p>
+                            <button onclick="jumpToTask(${taskId})" class="w-full py-1 bg-claude-accent rounded text-claude-dark text-[10px] font-bold hover:bg-claude-accentHover transition-colors flex items-center justify-center gap-1.5">
+                                <i class="fas fa-external-link-alt text-[9px]"></i> Ver Detalhes
+                            </button>
+                        </div>
+                    `;
+                } else {
+                    if (m.image) {
+                        content += `<img src="${m.image}" class="max-w-full rounded-lg mb-1" style="max-height: 180px;">`;
+                    }
+                    if (m.text) {
+                        content += `<p class="text-sm leading-tight">${escapeHtml(m.text)}</p>`;
+                    }
+                }
+                
+                const deleteBtn = isAdmin ? `
+                    <button onclick="deleteMessage(${m.id})" class="text-claude-danger opacity-0 group-hover:opacity-100 transition-opacity ml-1 mr-1 self-center hover:scale-110" title="Excluir mensagem">
+                        <i class="fas fa-trash-alt text-xs"></i>
+                    </button>
+                ` : '';
+                
+                return `
+                    <div class="flex flex-col ${isSent ? 'items-end' : 'items-start'} mb-3 animate-fadeIn">
+                        ${!isSent ? `<span class="text-[10px] text-claude-accent font-bold mb-1 ml-2 uppercase tracking-tighter">${senderName}</span>` : ''}
+                        <div class="flex ${isSent ? 'justify-end' : 'justify-start'} items-center group w-full">
+                            ${isSent ? deleteBtn : ''}
+                            <div class="chat-bubble ${isSent ? 'chat-bubble-sent' : 'chat-bubble-received'} px-3 py-2 max-w-[85%] ${taskMatch ? 'border border-claude-accent/20' : ''}">
+                                ${content}
+                                <p class="text-[9px] ${isSent ? 'text-white/50' : 'text-claude-textMuted'} mt-1 text-right">${formatMessageTime(m.created_at)}</p>
+                            </div>
+                            ${!isSent ? deleteBtn : ''}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+            
+            container.scrollTop = container.scrollHeight;
+        }
+        
+        async function deleteMessage(messageId) {
+            if (!confirm('Tem certeza que deseja excluir esta mensagem?')) return;
+            
+            try {
+                await apiCall(`/messages/${messageId}`, 'DELETE');
+                renderMessages();
+                renderChatList();
+                showToast('Mensagem excluída', 'success');
+            } catch (e) {
+                showToast('Erro ao excluir mensagem', 'error');
+            }
+        }
+        
+        async function sendMessage() {
+            const input = document.getElementById('messageInput');
+            const text = input.value.trim();
+            
+            if ((!text && !chatPastedImageData) || !currentChatUser) return;
+            
+            try {
+                const message = await apiCall('/messages', 'POST', {
+                    sender_id: currentUser.id,
+                    receiver_id: currentChatUser.id,
+                    text: text,
+                    image: chatPastedImageData
+                });
+                
+                renderMessages();
+                renderChatList();
+                input.value = '';
+                clearChatPaste();
+            } catch (e) {
+                showToast('Erro ao enviar mensagem', 'error');
+            }
+        }
+        
+        let unreadChats = {};
+        
+        async function checkNewMessages() {
+            if (!currentUser) return;
+            
+            const panel = document.getElementById('chatPanel');
+            const chatMessagesView = document.getElementById('chatMessagesView');
+            if (!panel || !chatMessagesView) return;
+
+            const isPanelOpen = !panel.classList.contains('hidden');
+            const isChatOpen = isPanelOpen && !chatMessagesView.classList.contains('hidden');
+            const isMinimized = panel.dataset.minimized === 'true';
+
+            try {
+                // 1. Verificação rápida de novas mensagens (Custo baixo)
+                const unreadRes = await apiCall(`/messages/unread/${currentUser.id}`);
+                const unreadCount = unreadRes.count;
+                const chatBadge = document.getElementById('chatBadge');
+                const chatHeader = document.getElementById('chatHeader');
+                
+                let hasChanges = false;
+
+                if (unreadCount > 0) {
+                    if (chatBadge) {
+                        chatBadge.textContent = unreadCount;
+                        chatBadge.classList.remove('hidden');
+                    }
+                    if (isMinimized || !isPanelOpen) {
+                        chatHeader.classList.add('pulse-accent');
+                    }
+                    hasChanges = true; // Se há mensagens novas, provavelmente há novas tarefas etc
+                } else {
+                    if (chatBadge) chatBadge.classList.add('hidden');
+                    chatHeader.classList.remove('pulse-accent');
+                }
+                
+                // 2. Se o chat específico estiver aberto, atualiza mensagens
+                if (isChatOpen && currentChatUser) {
+                    const messages = await apiCall(`/messages/${currentUser.id}/${currentChatUser.id}`);
+                    const lastMsg = messages[messages.length - 1];
+                    const currentTimestamp = lastMsg ? lastMsg.created_at : null;
+                    
+                    if (currentTimestamp !== lastMessageTimestamp) {
+                        lastMessageTimestamp = currentTimestamp;
+                        renderMessages(messages);
+                        if (lastMsg && lastMsg.sender_id == currentChatUser.id) {
+                            await apiCall(`/messages/read/${currentUser.id}/${currentChatUser.id}`, 'PUT');
+                        }
+                        hasChanges = true;
+                    }
+                }
+                
+                // 3. Sincronização de dados pesados apenas se necessário
+                // - Se houve mudança detectada acima
+                // - Se o painel de chat estiver aberto (ativo)
+                // - Se a aba de tarefas estiver ativa (precisa de atualização visual)
+                const isTaskTabActive = document.querySelector('.tab-btn[data-tab="tasks"]').classList.contains('tab-active');
+                
+                if (hasChanges || isPanelOpen || isTaskTabActive) {
+                    await loadUserData();
+                    renderNotifications();
+                    
+                    if (isTaskTabActive) {
+                        renderTasks();
+                    }
+
+                    if (isPanelOpen && chatMessagesView.classList.contains('hidden')) {
+                        renderChatList();
+                    }
+                }
+            } catch (e) {
+                console.error('Erro no polling:', e);
+            }
+        }
+
+
+        async function jumpToTask(taskId) {
+            // Se o chat estiver aberto, podemos querer fechar ou manter, o usuário disse "ser levado para a tela de tarefas"
+            switchTab('tasks');
+            // Como viTask espera o ID, e data.tasks já deve ter sido atualizada pelo polling/loadUserData
+            // Usamos um pequeno delay para garantir que o renderTasks() completou se necessário
+            setTimeout(() => {
+                viewTask(taskId);
+            }, 100);
+        }
+
+
+
+        
+        function showNewMessageNotification(user, showBadge = true) {
+            const badge = document.getElementById('chatBadge');
+            const indicator = document.getElementById('newMessageIndicator');
+            const panel = document.getElementById('chatPanel');
+            
+            if (showBadge) {
+                badge.classList.remove('hidden');
+            }
+            
+            indicator.classList.remove('hidden');
+            
+            setTimeout(() => {
+                indicator.classList.add('hidden');
+            }, 5000);
+            
+            if (panel.classList.contains('hidden')) {
+                panel.classList.remove('hidden');
+                panel.style.height = '40px';
+                panel.dataset.minimized = 'true';
+                renderChatList();
+            }
+        }
+        
+        function minimizeChat() {
+            const panel = document.getElementById('chatPanel');
+            panel.style.height = '40px';
+            panel.dataset.minimized = 'true';
+            saveChatState(false, currentChatUser ? currentChatUser.id : null);
+        }
+        
+        function maximizeChat() {
+            const panel = document.getElementById('chatPanel');
+            panel.style.height = '400px';
+            panel.dataset.minimized = 'false';
+            saveChatState(true, currentChatUser ? currentChatUser.id : null);
+            renderChatList();
+        }
+        
+        function updateChatBadge() {
+            const badge = document.getElementById('chatBadge');
+            apiCall(`/messages/unread/${currentUser.id}`).then(res => {
+                const unreadCount = res.count;
+                if (unreadCount > 0) {
+                    badge.textContent = unreadCount > 9 ? '9+' : unreadCount;
+                    badge.classList.remove('hidden');
+                } else {
+                    badge.classList.add('hidden');
+                }
+            }).catch(() => {});
+        }
+        
+        function formatMessageTime(timestamp) {
+            const date = new Date(timestamp);
+            const now = new Date();
+            const diff = now - date;
+            
+            if (diff < 60000) return 'agora';
+            if (diff < 3600000) return `${Math.floor(diff / 60000)}m`;
+            if (diff < 86400000) return date.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+            return date.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
+        }
+        
+        // Notifications
+        function toggleNotifications() {
+            const dropdown = document.getElementById('notificationsDropdown');
+            if (dropdown) dropdown.classList.toggle('hidden');
+        }
+        
+        function renderNotifications() {
+            const list = document.getElementById('notificationsList');
+            if (!list) return;
+            
+            const notifications = data.notifications.sort((a, b) => 
+                new Date(b.created_at) - new Date(a.created_at)
+            );
+            
+            const badge = document.getElementById('notificationBadge');
+            const unreadCount = notifications.filter(n => !n.read).length;
+            if (badge) {
+                if (unreadCount > 0) {
+                    badge.textContent = unreadCount;
+                    badge.classList.remove('hidden');
+                } else {
+                    badge.classList.add('hidden');
+                }
+            }
+
+            if (notifications.length === 0) {
+                list.innerHTML = `
+                    <div class="p-4 text-center text-claude-textMuted">
+                        <i class="fas fa-bell-slash text-2xl mb-2"></i>
+                        <p>Nenhuma notificação</p>
+                    </div>
+                `;
+                return;
+            }
+            
+            list.innerHTML = notifications.map(n => `
+                <div class="p-3 border-b border-claude-border hover:bg-claude-border/30 ${!n.read ? 'bg-claude-accent/5' : ''}">
+                    <p class="text-sm">${escapeHtml(n.message)}</p>
+                    <p class="text-xs text-claude-textMuted mt-1">${formatMessageTime(n.created_at)}</p>
+                </div>
+            `).join('');
+        }
+        
+        function updateNotificationBadge() {
+            const badge = document.getElementById('notificationBadge');
+            if (data.notifications.length > 0) {
+                badge.textContent = data.notifications.length > 9 ? '9+' : data.notifications.length;
+                badge.classList.remove('hidden');
+            } else {
+                badge.classList.add('hidden');
+            }
+        }
+        
+        function clearNotifications() {
+            data.notifications = [];
+            saveData();
+            renderNotifications();
+        }
+        
+        async function addNotification(message) {
+            try {
+                await apiCall('/notifications', 'POST', {
+                    user_id: currentUser.id,
+                    message: message
+                });
+                await loadUserData();
+                renderNotifications();
+            } catch (e) {
+                console.error('Erro ao adicionar notificação:', e);
+            }
+        }
+
+        
+        // Projects
+        function renderProjects(projects = data.projects) {
+            const grid = document.getElementById('projectsGrid');
+            
+            if (projects.length === 0) {
+                grid.innerHTML = `
+                    <div class="col-span-full text-center py-12">
+                        <i class="fas fa-folder-open text-4xl text-claude-textMuted mb-4"></i>
+                        <p class="text-claude-textMuted">Nenhum projeto encontrado</p>
+                        <p class="text-claude-textMuted text-sm">Crie um novo projeto para começar</p>
+                    </div>
+                `;
+                return;
+            }
+            
+            const codeTypeLabels = {
+                javascript: 'JS', python: 'PY', sql: 'SQL', bash: 'SH', html: 'HTML', 
+                css: 'CSS', json: 'JSON', typescript: 'TS', java: 'JAVA', csharp: 'C#', 
+                go: 'GO', rust: 'RS'
+            };
+            
+            grid.innerHTML = projects.map(project => `
+                <div class="postit-card rounded-xl p-4 animate-fadeIn">
+                    <div class="flex items-center justify-between mb-3">
+                        <h3 class="font-semibold text-lg truncate">${escapeHtml(project.name)}</h3>
+                        <button onclick="deleteProject('${project.id}')" class="text-claude-textMuted hover:text-claude-danger transition-colors">
+                            <i class="fas fa-trash"></i>
+                        </button>
+                    </div>
+                    <div class="space-y-2 max-h-48 overflow-auto scrollbar-custom">
+                        ${project.items.map(item => {
+                            const codeLabel = item.codeType ? codeTypeLabels[item.codeType] || item.codeType.toUpperCase() : '';
+                            const contentClass = item.codeType ? 'font-mono text-xs' : 'text-claude-textMuted text-xs';
+                            return `
+                                <div class="bg-claude-dark rounded-lg p-3 flex items-start justify-between gap-2 group">
+                                    <div class="flex-1 min-w-0">
+                                        <div class="flex items-center gap-2">
+                                            <p class="font-medium text-sm truncate">${escapeHtml(item.title)}</p>
+                                            ${codeLabel ? `<span class="text-xs bg-claude-accent/20 text-claude-accent px-1.5 py-0.5 rounded">${codeLabel}</span>` : ''}
+                                        </div>
+                                        <p class="${contentClass} truncate mt-1 whitespace-pre-wrap">${escapeHtml(item.content)}</p>
+                                    </div>
+                                    <button onclick="copyToClipboard('${escapeHtml(item.content).replace(/'/g, "\\'")}')" class="text-claude-textMuted hover:text-claude-accent transition-colors opacity-0 group-hover:opacity-100" title="Copiar">
+                                        <i class="fas fa-copy"></i>
+                                    </button>
+                                </div>
+                            `;
+                        }).join('')}
+                    </div>
+                    <button onclick="openPostitItemModal('${project.id}')" class="w-full mt-3 text-sm text-claude-textMuted hover:text-claude-accent transition-colors">
+                        <i class="fas fa-plus mr-1"></i> Adicionar item
+                    </button>
+                </div>
+            `).join('');
+        }
+        
+        async function handleNewProject(e) {
+            e.preventDefault();
+            const nameInput = document.getElementById('projectName');
+            const name = nameInput.value;
+            
+            try {
+                await apiCall('/projects', 'POST', { 
+                    user_id: currentUser.id, 
+                    name: name 
+                });
+                await loadUserData();
+                renderProjects();
+                closeAllModals();
+                nameInput.value = '';
+                showToast('Projeto criado com sucesso!', 'success');
+            } catch (err) {
+                console.error('Erro ao criar projeto:', err);
+                showToast('Erro ao criar projeto', 'error');
+            }
+        }
+
+        
+        async function deleteProject(id) {
+            if (confirm('Tem certeza que deseja excluir este projeto?')) {
+                try {
+                    await apiCall(`/projects/${id}`, 'DELETE');
+                    await loadUserData();
+                    renderProjects();
+                    showToast('Projeto excluído', 'success');
+                } catch (err) {
+                    showToast('Erro ao excluir projeto', 'error');
+                }
+            }
+        }
+
+        
+        function openPostitItemModal(projectId) {
+            document.getElementById('currentProjectId').value = projectId;
+            openModal('postitItemModal');
+        }
+        
+        async function handleNewPostitItem(e) {
+            e.preventDefault();
+            const projectId = document.getElementById('currentProjectId').value;
+            const title = document.getElementById('itemTitle').value;
+            const content = document.getElementById('itemContent').value;
+            const codeType = document.getElementById('itemCodeType').value;
+            
+            try {
+                await apiCall(`/projects/${projectId}/items`, 'POST', {
+                    title: title,
+                    content: content,
+                    code_type: codeType
+                });
+                await loadUserData();
+                renderProjects();
+                closeAllModals();
+                document.getElementById('itemTitle').value = '';
+                document.getElementById('itemContent').value = '';
+                document.getElementById('itemCodeType').value = '';
+                showToast('Item adicionado com sucesso!', 'success');
+            } catch (err) {
+                showToast('Erro ao adicionar item', 'error');
+            }
+        }
+
+        
+        // Notes
+        function renderNotes(notes = data.notes) {
+            const list = document.getElementById('notesList');
+            
+            if (notes.length === 0) {
+                list.innerHTML = `
+                    <div class="text-center py-12">
+                        <i class="fas fa-sticky-note text-4xl text-claude-textMuted mb-4"></i>
+                        <p class="text-claude-textMuted">Nenhuma nota encontrada</p>
+                        <p class="text-claude-textMuted text-sm">Crie uma nova nota para começar</p>
+                    </div>
+                `;
+                return;
+            }
+            
+            list.innerHTML = notes.map(note => `
+                <div class="postit-card rounded-xl p-4 cursor-pointer hover:scale-[1.01] transition-transform animate-fadeIn" 
+                     style="background-color: ${note.bg_color || '#1a1a1e'}; border-left: 4px solid ${note.bg_color || '#d4a574'}"
+                     onclick="viewNote('${note.id}')">
+                    <div class="flex items-center justify-between">
+                        <h3 class="font-semibold" style="color: ${note.text_color || '#e8e8e8'}">${escapeHtml(note.title)}</h3>
+                        <div class="flex items-center gap-2">
+                            <span class="text-xs text-claude-textMuted">${formatDate(note.updated_at)}</span>
+                            <button onclick="event.stopPropagation(); deleteNote('${note.id}')" class="text-claude-textMuted hover:text-claude-danger transition-colors">
+                                <i class="fas fa-trash"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <p class="text-sm mt-2 line-clamp-2" style="color: ${note.text_color || '#e8e8e8'}">${escapeHtml(note.content ? note.content.substring(0, 150) : '')}</p>
+                </div>
+            `).join('');
+
+        }
+        
+        async function handleNewNote(e) {
+            e.preventDefault();
+            const title = document.getElementById('noteTitle').value;
+            const content = document.getElementById('noteContent').value;
+            const bgColor = document.getElementById('noteBgColor').value;
+            const textColor = document.getElementById('noteTextColor').value;
+            
+            try {
+                await apiCall('/notes', 'POST', {
+                    user_id: currentUser.id,
+                    title: title,
+                    content: content,
+                    bg_color: bgColor,
+                    text_color: textColor
+                });
+                await loadUserData();
+                renderNotes();
+                closeAllModals();
+                document.getElementById('noteTitle').value = '';
+                document.getElementById('noteContent').value = '';
+                showToast('Nota salva com sucesso!', 'success');
+            } catch (err) {
+                showToast('Erro ao salvar nota', 'error');
+            }
+        }
+
+        
+        function viewNote(id) {
+            const note = data.notes.find(n => n.id == id);
+            if (note) {
+                currentNoteId = id;
+                currentNote = note;
+                document.getElementById('viewNoteTitle').textContent = note.title;
+                document.getElementById('viewNoteTitle').style.color = note.text_color || '#e8e8e8';
+                document.getElementById('viewNoteContent').innerHTML = parseMarkdown(note.content);
+                document.getElementById('viewNoteContent').style.color = note.text_color || '#e8e8e8';
+                openModal('viewNoteModal');
+            }
+        }
+
+        
+        function openEditNoteModal() {
+            const note = data.notes.find(n => n.id == currentNoteId);
+            if (note) {
+                document.getElementById('editNoteId').value = note.id;
+                document.getElementById('editNoteTitle').value = note.title;
+                document.getElementById('editNoteContent').value = note.content;
+                document.getElementById('editNoteBgColor').value = note.bg_color || '#1a1a1e';
+                document.getElementById('editNoteTextColor').value = note.text_color || '#e8e8e8';
+                closeAllModals();
+                openModal('editNoteModal');
+            }
+        }
+
+        
+        async function handleEditNote(e) {
+            e.preventDefault();
+            const id = document.getElementById('editNoteId').value;
+            const title = document.getElementById('editNoteTitle').value;
+            const content = document.getElementById('editNoteContent').value;
+            const bgColor = document.getElementById('editNoteBgColor').value;
+            const textColor = document.getElementById('editNoteTextColor').value;
+            
+            try {
+                await apiCall(`/notes/${id}`, 'PUT', {
+                    title: title,
+                    content: content,
+                    bg_color: bgColor,
+                    text_color: textColor
+                });
+                await loadUserData();
+                renderNotes();
+                closeAllModals();
+                showToast('Nota atualizada com sucesso!', 'success');
+            } catch (err) {
+                showToast('Erro ao atualizar nota', 'error');
+            }
+        }
+
+        
+        async function deleteNote(id) {
+            if (confirm('Tem certeza que deseja excluir esta nota?')) {
+                try {
+                    await apiCall(`/notes/${id}`, 'DELETE');
+                    await loadUserData();
+                    renderNotes();
+                    closeAllModals();
+                    showToast('Nota excluída', 'success');
+                } catch (err) {
+                    showToast('Erro ao excluir nota', 'error');
+                }
+            }
+        }
+
+        
+        function handleDeleteNote() {
+            if (currentNoteId) {
+                deleteNote(currentNoteId);
+            }
+        }
+        
+        // Format Text
+        function formatText(format) {
+            const textarea = document.getElementById('noteContent');
+            const start = textarea.selectionStart;
+            const end = textarea.selectionEnd;
+            const text = textarea.value;
+            const selected = text.substring(start, end);
+            
+            let formatted = '';
+            switch(format) {
+                case 'bold': formatted = `**${selected || 'texto'}**`; break;
+                case 'italic': formatted = `*${selected || 'texto'}*`; break;
+                case 'heading': formatted = `## ${selected || 'Título'}`; break;
+                case 'code': formatted = `\`${selected || 'código'}\``; break;
+                case 'list': formatted = `\n- ${selected || 'item'}`; break;
+                case 'link': formatted = `[${selected || 'texto'}](url)`; break;
+                case 'quote': formatted = `> ${selected || 'citação'}`; break;
+            }
+            
+            textarea.value = text.substring(0, start) + formatted + text.substring(end);
+            textarea.focus();
+        }
+        
+        // Markdown Parser
+        function parseMarkdown(text) {
+            if (!text) return '';
+            
+            let html = escapeHtml(text);
+            html = html.replace(/^### (.+)$/gm, '<h3>$1</h3>');
+            html = html.replace(/^## (.+)$/gm, '<h2>$1</h2>');
+            html = html.replace(/^# (.+)$/gm, '<h1>$1</h1>');
+            html = html.replace(/\*\*\*(.+?)\*\*\*/g, '<strong><em>$1</em></strong>');
+            html = html.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+            html = html.replace(/\*(.+?)\*/g, '<em>$1</em>');
+            html = html.replace(/```([\s\S]*?)```/g, '<pre><code>$1</code></pre>');
+            html = html.replace(/`([^`]+)`/g, '<code>$1</code>');
+            html = html.replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2" target="_blank">$1</a>');
+            html = html.replace(/^> (.+)$/gm, '<blockquote>$1</blockquote>');
+            html = html.replace(/^- (.+)$/gm, '<li>$1</li>');
+            html = html.replace(/(<li>.*<\/li>)/s, '<ul>$1</ul>');
+            html = html.replace(/^---$/gm, '<hr>');
+            html = html.replace(/\n/g, '<br>');
+            
+            return html;
+        }
+        
+        // Utilities
+        function escapeHtml(text) {
+            if (!text) return '';
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+        
+        function formatDate(dateStr) {
+            const date = new Date(dateStr);
+            return date.toLocaleDateString('pt-BR', { 
+                day: '2-digit', 
+                month: '2-digit', 
+                year: 'numeric',
+                hour: '2-digit',
+                minute: '2-digit'
+            });
+        }
+        
+        function copyToClipboard(text) {
+            navigator.clipboard.writeText(text).then(() => {
+                showToast('Copiado para a área de transferência!', 'success');
+            }).catch(() => {
+                showToast('Erro ao copiar', 'error');
+            });
+        }
+        
+        function openModal(id) {
+            try {
+                const modal = document.getElementById(id);
+                if (modal) modal.classList.remove('hidden');
+            } catch (e) {
+                console.error(`Erro ao abrir modal ${id}:`, e);
+            }
+        }
+        
+        function closeAllModals() {
+            try {
+                const fixedElements = document.querySelectorAll('.fixed');
+                fixedElements.forEach(el => {
+                    if (el && el.id) {
+                        // Não esconder as telas principais nem o chat
+                        const isMainApp = el.id === 'mainApp';
+                        const isLoginScreen = el.id === 'loginScreen';
+                        const isChatPanel = el.id.includes('chatPanel');
+                        
+                        if (!isMainApp && !isLoginScreen && !isChatPanel) {
+                            el.classList.add('hidden');
+                        }
+                    }
+                });
+                
+                // Restaurar botões do viewNoteModal com segurança
+                const editBtn = document.getElementById('editNoteBtn');
+                const shareBtn = document.getElementById('shareNoteBtn');
+                const deleteBtn = document.getElementById('deleteNoteBtn');
+                
+                if (editBtn) editBtn.classList.remove('hidden');
+                if (shareBtn) shareBtn.classList.remove('hidden');
+                if (deleteBtn) deleteBtn.classList.remove('hidden');
+            } catch (e) {
+                console.error('Erro ao fechar modais:', e);
+            }
+        }
+
+
+
+        
+        function showToast(message, type = 'success') {
+            const toast = document.getElementById('toast');
+            const icon = document.getElementById('toastIcon');
+            const msg = document.getElementById('toastMessage');
+            
+            if (type === 'success') {
+                icon.className = 'fas fa-check-circle text-claude-success';
+            } else {
+                icon.className = 'fas fa-exclamation-circle text-claude-danger';
+            }
+            
+            msg.textContent = message;
+            toast.classList.remove('hidden');
+            
+            setTimeout(() => {
+                toast.classList.add('hidden');
+            }, 3000);
+        }
+        
+        // Initialize App
+        init();
+    </script>
+</body>
+</html>
